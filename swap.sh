@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
-READY_TIMEOUT=600
+READY_TIMEOUT="${READY_TIMEOUT:-600}"
 
 if ! have podman || ! have curl; then
     echo "Error: podman and curl are needed." >&2
@@ -52,9 +52,9 @@ done
 # run.sh starts the first registry model by default; the others name
 # themselves as its argument.
 if [ "$TARGET" = "${MODEL_KEYS[0]}" ]; then
-    setsid nohup "$SCRIPT_DIR/run.sh" >/dev/null 2>&1 &
+    setsid nohup "$SCRIPT_DIR/run.sh" </dev/null >/dev/null 2>&1 &
 else
-    setsid nohup "$SCRIPT_DIR/run.sh" "$TARGET" >/dev/null 2>&1 &
+    setsid nohup "$SCRIPT_DIR/run.sh" "$TARGET" </dev/null >/dev/null 2>&1 &
 fi
 
 # The search service must answer before the server finishes starting: the
@@ -62,7 +62,12 @@ fi
 # The service borrows the model's network, so it can start the moment the
 # model's container is up — while the model is still loading.
 if search_configured; then
-    sleep 2
+    declare -n target_container="MODEL_CONTAINER_$TARGET"
+    for _ in $(seq 30); do
+        podman_container_running "$target_container" && break
+        sleep 1
+    done
+    unset -n target_container
     "$SCRIPT_DIR/search.sh" start || true
 fi
 
