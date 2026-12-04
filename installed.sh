@@ -19,6 +19,8 @@ for key in "${MODEL_KEYS[@]}"; do
     shown="${dir/#$HOME/~}"
     if [ -d "$dir" ]; then
         state="installed · $(du -sh "$dir" 2>/dev/null | cut -f1)"
+        newest="$(find "$dir" -name '*.hgn' -printf '%TY-%Tm-%Td\n' 2>/dev/null | sort -r | head -1)"
+        [ -n "$newest" ] && state="$state · since $newest"
         podman_container_running "$container" && state="$state · running now"
     else
         state="not installed · $shown"
