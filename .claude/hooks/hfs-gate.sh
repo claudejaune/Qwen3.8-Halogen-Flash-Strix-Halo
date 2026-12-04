@@ -29,15 +29,24 @@ esac
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
 
 usage="Commands:
-  /halogen              what runs now: port, context, version
-  start | run           start $first_model and wait until it answers
-  use $model_list      switch to an installed model
-  stop                  stop the running model
-  restart | reload      stop and start again; new settings apply
-  models                Peonist AI models on Hugging Face
-  installed             models on this machine
-  delete $model_list   remove a model (asks to confirm)
-  init                  check this machine and set up if missing
+
+  /halogen                    what runs now: model, port, context, speed
+  /halogen status             the same, explicitly
+
+  /halogen start              start the model and wait until it answers
+  /halogen stop               stop the running model
+  /halogen restart            stop and start again; new settings apply
+  /halogen use <model>        switch to an installed model
+  /halogen delete <model> [confirm]
+                              remove a model's files; confirm skips the prompt
+
+  /halogen models             Peonist AI models on Hugging Face
+  /halogen installed          models downloaded to this machine
+  /halogen init               check this machine, set up if missing
+  /halogen help               this list
+
+  <model> is one of: ${MODEL_KEYS[*]}
+  Short form: hfs <command> works the same way
 Example: /halogen use ${MODEL_KEYS[1]:-$first_model}"
 
 case "$cmd" in
