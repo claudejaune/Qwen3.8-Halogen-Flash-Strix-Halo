@@ -80,8 +80,6 @@ else
 fi
 
 echo "== error paths (nothing is started or stopped)"
-check "swap.sh rejects an unknown model" "unknown model" "$ROOT/swap.sh" nosuchmodel
-check_rc "swap.sh unknown exits 1" 1 "$ROOT/swap.sh" nosuchmodel
 check "use.sh rejects an unknown model" "Unknown model" "$ROOT/use.sh" nosuchmodel
 check_rc "use.sh unknown exits 1" 1 "$ROOT/use.sh" nosuchmodel
 check "delete.sh without a name shows usage" "Usage:" "$ROOT/delete.sh"
@@ -156,7 +154,7 @@ fake_reset
 check "stop with nothing running says so" "No running Halogen Flash" fakes "$REPO/stop.sh"
 
 fake_reset; fake_state "halogen-flash running rm" "halogen-search running -"
-check "swap restarts the same model" "Live:" fakes env READY_TIMEOUT=60 "$REPO/swap.sh" qwen
+check "use --force restarts the same model" "Live:" fakes env READY_TIMEOUT=60 "$REPO/use.sh" qwen --force
 sleep 2
 grep -q '^halogen-flash running' "$FAKE_PODMAN_STATE" \
     && ok "the model is up again" || bad "the model never came back"
@@ -164,10 +162,18 @@ grep -q '^halogen-search running' "$FAKE_PODMAN_STATE" \
     && ok "the search service comes back with it" || bad "the search service stayed down"
 
 fake_reset
-check "swap gives up when the model never answers" "did not answer" \
-    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/swap.sh" qwen
-check_rc "swap timeout exits 1" 1 \
-    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/swap.sh" qwen
+check "use gives up when the model never answers" "did not answer" \
+    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/use.sh" qwen --force
+check_rc "use timeout exits 1" 1 \
+    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/use.sh" qwen --force
+
+fake_reset; fake_state "halogen-flash running rm"
+check "use on the running model changes nothing" "already running" fakes "$REPO/use.sh" qwen
+if grep -q '^podman stop' "$FAKE_PODMAN_LOG"; then
+    bad "the no-op still stopped a container"
+else
+    ok "the no-op touches no container"
+fi
 
 fake_reset; fake_state "halogen-flash running rm"
 restart_log="$SANDBOX/restart.log"
