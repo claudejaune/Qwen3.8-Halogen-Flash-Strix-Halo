@@ -1,4 +1,6 @@
 config.env
+search/
+.search-secret
 *.log
 logs/
 backups/

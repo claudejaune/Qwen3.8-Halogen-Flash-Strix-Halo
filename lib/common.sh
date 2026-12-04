@@ -23,7 +23,7 @@ CONFIG_ALLOWED_KEYS=(
 # for the version this repo ships: setup.sh writes it into a new config.env,
 # and refresh.sh offers it to an existing one.
 HALOGEN_IMAGE_REPO="ghcr.io/peonist-ai/halogen-flash-server"
-HALOGEN_RECOMMENDED_IMAGE="$HALOGEN_IMAGE_REPO:0.20.7"
+HALOGEN_RECOMMENDED_IMAGE="$HALOGEN_IMAGE_REPO:latest"
 
 # The Hugging Face repo the engine's checkpoint ships in. The tree API lists
 # every file with its sha256 (the LFS "oid"), which is what
@@ -81,6 +81,76 @@ model_dir_check() { # <key> — a one-line drift report, empty when all agrees
             ;;
     esac
     [ -n "$drift" ] && printf 'run.sh changed its %s — update the registry in lib/common.sh.' "$drift"
+}
+
+# HFS_GRACE — seconds a running model gets to finish its last turn on stop.
+HFS_GRACE=60
+
+# server_setting <KEY> [default] — one value from config.env, read as data
+# (never executed). config.env is the only source: run.sh refuses to start
+# without it, so a running server always has its port and key there. With no
+# config.env and no default, the answer is empty and the caller says the
+# server is not set up.
+server_setting() {
+    local v=""
+    if [ -f "$HFS_ROOT/config.env" ]; then
+        v=$(grep -m1 "^$1=" "$HFS_ROOT/config.env" | cut -d= -f2- || true)
+    fi
+    printf '%s' "${v:-${2:-}}"
+}
+
+# HFS_SEARCH_CONTAINER — the local search service (SearXNG) behind Halogen
+# Flash's web search. It shares the running model's network, so nothing is
+# published to the machine.
+HFS_SEARCH_CONTAINER="halogen-search"
+
+# HFS_SEARCH_MIN_VERSION — the first Halogen Flash release that answers
+# searches at all (its release notes call it "opt-in web search"). Older
+# releases don't know the feature, so search.sh stays quiet about it there.
+HFS_SEARCH_MIN_VERSION="0.21.0"
+
+# search_configured — config.env already points the server at the service.
+# This, not a live container, is what tells a restart to bring the service
+# back: search_down removes the container on the way down, so after a stop
+# there is never a container to find.
+search_configured() {
+    case "$(server_setting HALOGEN_EXTRA_ENV)" in
+        *HALOGEN_WEB_SEARCH_URL=*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# search_down — stop and remove the search service. It belongs to one model
+# run, and the next start rebuilds it from the settings folder. Removing it
+# also frees the model to stop: podman refuses to stop or remove a container
+# another container borrows the network from.
+search_down() {
+    podman_container_exists "$HFS_SEARCH_CONTAINER" || return 0
+    podman stop -t 5 "$HFS_SEARCH_CONTAINER" >/dev/null 2>&1 || true
+    podman rm -f "$HFS_SEARCH_CONTAINER" >/dev/null 2>&1 || true
+}
+
+# search_url — the search service's base address inside the server's own
+# network: the first free port after the server's port. The server keeps
+# 8730 and 8731 there (run.sh publishes to 8731), so those are skipped.
+# The base only: the server adds /search itself. Empty when config.env has
+# no port — nothing is guessed.
+search_url() {
+    local p
+    p="$(search_port)" || return 0
+    printf 'http://127.0.0.1:%s' "$p"
+}
+
+# search_port — the number search_url is built on, on its own.
+search_port() {
+    local p
+    p="$(server_setting PORT)"
+    [ -n "$p" ] || return 0
+    p=$(( p + 1 ))
+    while [ "$p" -eq 8730 ] || [ "$p" -eq 8731 ]; do
+        p=$(( p + 1 ))
+    done
+    printf '%s' "$p"
 }
 
 # The weights the server needs, by name. Sizes and sha256s come live from

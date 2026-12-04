@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# status.sh — Show which Halogen Flash model answers right now.
+#
+# Reads container names and labels from the model registry in lib/common.sh
+# and asks the server which model it serves. Switching models is ./use.sh.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+. "$SCRIPT_DIR/lib/common.sh"
+
+API_KEY="$(server_setting HALOGEN_API_KEY)"
+PORT="$(server_setting PORT)"
+
+name=""
+label=""
+for key in "${MODEL_KEYS[@]}"; do
+    declare -n candidate="MODEL_CONTAINER_$key"
+    if podman_container_running "$candidate"; then
+        name="$candidate"
+        declare -n running_label="MODEL_LABEL_$key"
+        label="$running_label"
+        unset -n running_label
+        break
+    fi
+    unset -n candidate
+done
+if [ -z "$name" ]; then
+    echo "Halogen Flash — not running."
+    if pgrep -f "$SCRIPT_DIR/setup.sh" >/dev/null 2>&1; then
+        got="$(du -sh "$(model_dir "${MODEL_KEYS[0]}")" 2>/dev/null | cut -f1 || true)"
+        echo "Setup is downloading now${got:+, $got on disk so far}. Watch again in a while."
+    elif [ ! -f "$SCRIPT_DIR/config.env" ]; then
+        declare -n first_label="MODEL_LABEL_${MODEL_KEYS[0]}"
+        echo "Not set up on this machine yet. Run /halogen init to download the server and $first_label."
+        unset -n first_label
+    else
+        echo "Start it: ./run.sh, or switch with ./use.sh ${MODEL_KEYS[0]}"
+    fi
+    exit 0
+fi
+
+status=$(podman ps --format '{{.Status}}' --filter "name=^${name}$")
+version=$(podman inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HALOGEN_IMAGE_VERSION=//p')
+echo "Halogen Flash — $label ($status)"
+printf '  %-12s%s\n' Version "${version:+$version · }port $PORT"
+# The server itself answers /health and /metrics: context, vision, slots,
+# speed, token totals, KV cache. Everything here is read, never changed;
+# a server that does not answer simply adds no lines.
+HFS_PORT="$PORT" HFS_KEY="${API_KEY:-}" python3 - <<'PYEOF' || true
+import json, os, re, urllib.request
+port, key = os.environ["HFS_PORT"], os.environ["HFS_KEY"]
+def get(path):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}",
+                                 headers={"Authorization": f"Bearer {key}"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return r.read().decode()
+def line(label, text):
+    print(f"  {label:<12}{text}")
+try:
+    h = json.loads(get("/health"))
+except Exception:
+    raise SystemExit
+m = {}
+try:
+    m = dict(re.findall(r"^(llamacpp:\S+) ([\d.e+]+)$", get("/metrics"), re.M))
+except Exception:
+    pass
+vision = (h.get("vision") or {}).get("enabled")
+ctx = h.get("context")
+if ctx:
+    line("Context", f"{ctx:,} tokens"
+         + (f' · vision {"on" if vision else "off"}' if vision is not None else ""))
+slots, inflight, queued = h.get("slots"), h.get("in_flight", 0), h.get("queued", 0)
+if slots:
+    line("Chats", f"{inflight} of {slots} in use" + (f" · {queued} waiting" if queued else ""))
+gt, gs = m.get("llamacpp:tokens_predicted_total"), m.get("llamacpp:tokens_predicted_seconds_total")
+if gt and gs and float(gs) > 0:
+    line("Decode", f"{float(gt) / float(gs):.1f} tok/s average since start")
+pt, ps = m.get("llamacpp:prompt_tokens_total"), m.get("llamacpp:prompt_seconds_total")
+if pt and gt and ps and float(ps) > 0:
+    line("Served", f"{int(float(pt)):,} prompt at {float(pt) / float(ps):,.0f} tok/s"
+         f" · {int(float(gt)):,} generated")
+kv, pool, used = h.get("kv_cache"), h.get("kv_pool_positions"), m.get("llamacpp:kv_cache_tokens")
+if kv and pool:
+    if used:
+        line("KV cache", f"{kv} · {int(float(used)):,} of {pool:,} positions"
+             f" ({int(float(used)) * 100 // pool}%)")
+    else:
+        line("KV cache", f"{kv} · pool {pool:,} positions")
+PYEOF
+if podman_container_running "$HFS_SEARCH_CONTAINER"; then
+    printf '  %-12s%s\n' "Web search" "on — the local service answers"
+elif podman_container_exists "$HFS_SEARCH_CONTAINER"; then
+    printf '  %-12s%s\n' "Web search" "off — stopped. Start it: ./search.sh start"
+else
+    printf '  %-12s%s\n' "Web search" "off — not set up: ./search.sh install"
+fi

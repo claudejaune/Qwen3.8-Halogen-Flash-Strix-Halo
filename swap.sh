@@ -5,73 +5,70 @@
 #   no argument  show which model is running now, without switching
 # Unlike ./switch.sh, this starts the model detached: no terminal stays open,
 # and the script exits once the model answers. Use stop.sh to stop it.
+# Model names, labels, and containers come from the registry in lib/common.sh.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GRACE=60
+# shellcheck source=lib/common.sh
+. "$SCRIPT_DIR/lib/common.sh"
 READY_TIMEOUT=600
-
-have() { command -v "$1" &>/dev/null; }
 
 if ! have podman || ! have curl; then
     echo "Error: podman and curl are needed." >&2
     exit 1
 fi
 
-running() { podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$1"; }
-
 stop_one() {
-    if running "$1"; then
+    if podman_container_running "$1"; then
         echo "Stopping $2..."
-        podman stop -t "$GRACE" "$1"
+        podman stop -t "$HFS_GRACE" "$1"
     fi
 }
 
-API_KEY=""
-PORT=8731
-if [ -f "$SCRIPT_DIR/config.env" ]; then
-    API_KEY=$(grep -m1 '^HALOGEN_API_KEY=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
-    PORT=$(grep -m1 '^PORT=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
-    PORT="${PORT:-8731}"
-fi
-
 TARGET="${1:-}"
-case "$TARGET" in
-    qwen|inkling) ;;
-    "")
-        if running halogen-inkling; then
-            name=halogen-inkling; label=Inkling
-        elif running halogen-flash; then
-            name=halogen-flash; label=Qwen3.8-Flash-Next
-        else
-            echo "Halogen Flash: not running."
-            echo "Start it: ./swap.sh qwen (or ./run.sh), or ./swap.sh inkling"
-            exit 0
-        fi
-        status=$(podman ps --format '{{.Status}}' --filter "name=^${name}$")
-        version=$(podman inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HALOGEN_IMAGE_VERSION=//p')
-        echo "Halogen Flash: running — $label"
-        echo "Server: $status, port $PORT${version:+, version $version}"
-        curl -s -m 5 -H "Authorization: Bearer ${API_KEY:-none}" "http://127.0.0.1:${PORT}/v1/models" \
-            | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"][0]; print("Model:", d["id"], "| context:", d.get("max_model_len", d.get("context_length", "?")), "tokens")' 2>/dev/null || true
-        exit 0
-        ;;
+if [ -z "$TARGET" ]; then
+    exec "$SCRIPT_DIR/status.sh"
+fi
+case " ${MODEL_KEYS[*]} " in
+    *" $TARGET "*) ;;
     *)
-        echo "Error: unknown model: $TARGET (usage: ./swap.sh [qwen|inkling])" >&2
+        echo "Error: unknown model: $TARGET (usage: ./swap.sh [$(
+            IFS='|'; printf '%s' "${MODEL_KEYS[*]}")])" >&2
         exit 1
         ;;
 esac
 
-stop_one halogen-flash "Qwen3.8-Flash-Next"
-stop_one halogen-inkling "Inkling"
+# The search service borrows the model's network: it must be gone before a
+# model stops. The hook after the start below rebuilds it.
+search_down
 
-if [ "$TARGET" = inkling ]; then
-    setsid nohup "$SCRIPT_DIR/run.sh" inkling >/dev/null 2>&1 &
-else
+for key in "${MODEL_KEYS[@]}"; do
+    declare -n container="MODEL_CONTAINER_$key"
+    declare -n label="MODEL_LABEL_$key"
+    stop_one "$container" "$label"
+    unset -n container label
+done
+
+# run.sh starts the first registry model by default; the others name
+# themselves as its argument.
+if [ "$TARGET" = "${MODEL_KEYS[0]}" ]; then
     setsid nohup "$SCRIPT_DIR/run.sh" >/dev/null 2>&1 &
+else
+    setsid nohup "$SCRIPT_DIR/run.sh" "$TARGET" >/dev/null 2>&1 &
+fi
+
+# The search service must answer before the server finishes starting: the
+# server checks the search address once at startup and remembers the answer.
+# The service borrows the model's network, so it can start the moment the
+# model's container is up — while the model is still loading.
+if search_configured; then
+    sleep 2
+    "$SCRIPT_DIR/search.sh" start || true
 fi
 
 echo "Starting ${TARGET}... waiting for it to answer (a cold start reads the model first, a few minutes)."
+API_KEY="$(server_setting HALOGEN_API_KEY)"
+PORT="$(server_setting PORT)"
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
 while ! curl -sf -m 3 -H "Authorization: Bearer ${API_KEY:-none}" "http://127.0.0.1:${PORT}/v1/models" >/dev/null 2>&1; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
@@ -81,8 +78,5 @@ while ! curl -sf -m 3 -H "Authorization: Bearer ${API_KEY:-none}" "http://127.0.
     sleep 5
 done
 
-if [ "$TARGET" = inkling ]; then
-    echo "Live: Inkling"
-else
-    echo "Live: Qwen3.8-Flash-Next"
-fi
+declare -n label="MODEL_LABEL_$TARGET"
+echo "Live: $label"
