@@ -2,9 +2,12 @@
 
 All notable changes are generated from the commit history by ./changelog.sh.
 
+<!-- changelog: 75971493ab4e93a0e71618409a95c37083ef669a -->
+
 ## 2026-12-04
 
 ### Added
+- generate the changelog from the commit history
 - color the status values by meaning
 - show weights freshness in status and color terminal reports
 - show when each model's weights arrived on disk

@@ -228,13 +228,21 @@ check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
 check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
 check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
-echo "== changelog generator"
-check "changelog.sh rebuilds from history" "rebuilt" "$ROOT/changelog.sh"
-if git -C "$ROOT" diff --quiet CHANGELOG.md 2>/dev/null; then
-    ok "the rebuilt changelog matches the committed one"
-else
-    bad "the rebuilt changelog differs from the committed one"
-fi
+echo "== changelog generator (its own throwaway history)"
+CL="$SANDBOX/cl"
+mkdir -p "$CL"
+cp "$ROOT/changelog.sh" "$CL/"
+git -C "$CL" init -q
+git -C "$CL" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "feat: first thing"
+check "changelog.sh compiles a fresh history" "first thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
+git -C "$CL" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "fix: second thing"
+check "changelog.sh adds only the new commit" "second thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
+grep -q "first thing" "$CL/CHANGELOG.md" \
+    && ok "the earlier entry survives the update" || bad "the earlier entry was lost"
+cp "$CL/CHANGELOG.md" "$CL/before"
+check "a second run does nothing new" "up to date" bash -c "cd '$CL' && ./changelog.sh"
+cmp -s "$CL/before" "$CL/CHANGELOG.md" \
+    && ok "the unchanged run leaves the file alone" || bad "the file moved without new commits"
 
 echo "== weights freshness (fake Hugging Face listing)"
 WF="$SANDBOX/wf"
