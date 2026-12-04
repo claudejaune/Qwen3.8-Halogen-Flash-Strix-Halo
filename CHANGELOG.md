@@ -2,7 +2,7 @@
 
 All notable changes are generated from the commit history by ./changelog.sh.
 
-<!-- changelog: 75971493ab4e93a0e71618409a95c37083ef669a -->
+<!-- changelog: ed21ac2306f205403c3c47381db0220889e70dd6 -->
 
 ## 2026-12-04
 
@@ -40,6 +40,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - keep the Claude hook under .claude/hooks
 - switch models with /halogen use and an installed check
 - report the Halogen Flash server state in swap.sh status
+- grow the changelog incrementally from its marker
 
 ### Documentation
 - show argument levels and grouping in the help listing
