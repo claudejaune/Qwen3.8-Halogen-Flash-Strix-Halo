@@ -2,7 +2,7 @@
 # swap.sh — Switch the running model in the background and wait until it answers.
 #
 # Usage: ./swap.sh [qwen|inkling]
-#   no argument  start the model that is not running now
+#   no argument  show which model is running now, without switching
 # Unlike ./switch.sh, this starts the model detached: no terminal stays open,
 # and the script exits once the model answers. Use stop.sh to stop it.
 set -euo pipefail
@@ -27,18 +27,27 @@ stop_one() {
     fi
 }
 
+API_KEY=""
+if [ -f "$SCRIPT_DIR/config.env" ]; then
+    API_KEY=$(grep -m1 '^HALOGEN_API_KEY=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
+fi
+
 TARGET="${1:-}"
 case "$TARGET" in
-    qwen) ;;
-    inkling) ;;
+    qwen|inkling) ;;
     "")
         if running halogen-inkling; then
-            TARGET=qwen
+            echo "Live: Inkling"
         elif running halogen-flash; then
-            TARGET=inkling
+            echo "Live: Qwen3.8-Flash-Next"
         else
-            TARGET=qwen
+            echo "No model is running. Start one: ./swap.sh qwen|inkling"
+            exit 0
         fi
+        curl -s -m 5 -H "Authorization: Bearer ${API_KEY:-none}" http://127.0.0.1:8731/v1/models \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"][0]; print("Model:", d["id"], "| context:", d.get("max_model_len", d.get("context_length", "?")), "tokens")' 2>/dev/null || true
+        podman ps --format '{{.Names}} {{.Status}}' | grep -E 'halogen-flash|halogen-inkling' || true
+        exit 0
         ;;
     *)
         echo "Error: unknown model: $TARGET (usage: ./swap.sh [qwen|inkling])" >&2
@@ -53,11 +62,6 @@ if [ "$TARGET" = inkling ]; then
     setsid nohup "$SCRIPT_DIR/run.sh" inkling >/dev/null 2>&1 &
 else
     setsid nohup "$SCRIPT_DIR/run.sh" >/dev/null 2>&1 &
-fi
-
-API_KEY=""
-if [ -f "$SCRIPT_DIR/config.env" ]; then
-    API_KEY=$(grep -m1 '^HALOGEN_API_KEY=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
 fi
 
 echo "Starting ${TARGET}... waiting for it to answer (a cold start reads the model first, a few minutes)."
