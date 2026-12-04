@@ -17,7 +17,7 @@ if [[ "${1:-}" == "inkling" ]]; then
       -p 127.0.0.1:8731:8731 \
       --device /dev/kfd --device /dev/dri --group-add keep-groups \
       --security-opt seccomp=unconfined --ipc=host --ulimit memlock=-1:-1 \
-      -e HALOGEN_CTX=262144 \
+      -e HALOGEN_CTX=524288 \
       -v "$HOME/models/halogen-inkling:/models:ro" \
       ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview
 fi
