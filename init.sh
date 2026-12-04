@@ -2,7 +2,9 @@
 # init.sh — Check this machine for Halogen Flash and name the next step.
 #
 # For a first-time user: checks the tools, the settings file, the model, and
-# the server, then names the one command to run next. Changes nothing.
+# the server, then names the one command to run next. The only file it may
+# change is Claude Code's own settings, and only to point them at this
+# server — everything else it just reports.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,8 +56,14 @@ else
     echo "The server is not running. Start it with: /halogen start"
 fi
 
-if [ -z "${ANTHROPIC_BASE_URL:-}" ] && [ -n "$PORT" ]; then
-    echo "To run Claude Code on this server: set ANTHROPIC_BASE_URL to http://127.0.0.1:$PORT and the key from config.env, then pick the model in /model."
+if [ "$server_up" -eq 1 ]; then
+    # Pointing Claude Code at the server is part of setup, so init does it:
+    # claude-config.sh adds only what is missing, keeps a backup, and says
+    # so. With the server down it cannot learn the model name, so the hint
+    # waits for a running server.
+    "$SCRIPT_DIR/claude-config.sh" || true
+elif [ -z "${ANTHROPIC_BASE_URL:-}" ] && [ -n "$PORT" ]; then
+    echo "To run Claude Code on this server: start it, then run ./claude-config.sh once — it writes the address and key into Claude Code's settings."
 fi
 
 if [ "$ready" -eq 1 ]; then
