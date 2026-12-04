@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # tests/run-tests.sh — Checks the Halogen Flash scripts without touching the
-# server. Every test is read-only: nothing here starts, stops, or switches a
-# model. Pass --online to also check the Hugging Face listing.
+# server. Read-only scripts run as themselves; the start/stop/switch paths
+# run against the stand-in podman and curl in tests/fakebin, so the real
+# server never notices the tests. Pass --online to also check the Hugging
+# Face listing.
 #
 # Usage: ./tests/run-tests.sh [--online]
 set -uo pipefail
@@ -10,6 +12,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # shellcheck source=../lib/common.sh
 . "$ROOT/lib/common.sh"
+
+SANDBOX="$(mktemp -d)"
+trap 'rm -rf "$SANDBOX"' EXIT
 
 pass=0
 fail=0
@@ -108,10 +113,84 @@ check "search.sh status reports" "Search service:" "$ROOT/search.sh" status
 check "search.sh rejects an unknown action" "Usage:" bash -c "'$ROOT/search.sh' nosuch 2>&1"
 check_rc "search.sh unknown exits 1" 1 bash -c "'$ROOT/search.sh' nosuch 2>&1"
 
+echo "== lifecycle (stand-in podman and curl; the real server is untouched)"
+FAKEBIN="$SCRIPT_DIR/fakebin"
+# The scripts under test run from a copy of the repo so their side effects
+# (settings folders, logs) land in the sandbox; config.env is copied so the
+# scripts read the same settings they would at home.
+REPO="$SANDBOX/repo"
+mkdir -p "$REPO"
+cp -r "$ROOT"/*.sh "$ROOT/lib" "$ROOT/.claude" "$ROOT/config.env" "$REPO/"
+export FAKE_PODMAN_STATE="$SANDBOX/state"
+export FAKE_PODMAN_LOG="$SANDBOX/log"
+fakes() { env PATH="$FAKEBIN:$PATH" "$@"; }
+fake_reset() { : > "$FAKE_PODMAN_STATE"; : > "$FAKE_PODMAN_LOG"; }
+fake_state() { printf '%s\n' "$@" > "$FAKE_PODMAN_STATE"; }
+
+fake_reset; fake_state "halogen-flash running" "halogen-search running"
+check "stop clears the search service first" "Stopping the search service" fakes "$REPO/stop.sh"
+if grep -m1 '^podman stop' "$FAKE_PODMAN_LOG" | grep -q halogen-search; then
+    ok "the search service goes down before the model"
+else
+    bad "the model was stopped first — podman would refuse and block"
+fi
+grep -q '^halogen-flash exited' "$FAKE_PODMAN_STATE" \
+    && ok "the model stops once the dependent is gone" || bad "the model never stopped"
+
+fake_reset; fake_state "halogen-flash exited"
+check "stop clears a stopped leftover" "Removing stopped" fakes "$REPO/stop.sh"
+
+fake_reset
+check "stop with nothing running says so" "No running Halogen Flash" fakes "$REPO/stop.sh"
+
+fake_reset; fake_state "halogen-flash running rm" "halogen-search running -"
+check "swap restarts the same model" "Live:" fakes env READY_TIMEOUT=60 "$REPO/swap.sh" qwen
+sleep 2
+grep -q '^halogen-flash running' "$FAKE_PODMAN_STATE" \
+    && ok "the model is up again" || bad "the model never came back"
+grep -q '^halogen-search running' "$FAKE_PODMAN_STATE" \
+    && ok "the search service comes back with it" || bad "the search service stayed down"
+
+fake_reset
+check "swap gives up when the model never answers" "did not answer" \
+    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/swap.sh" qwen
+check_rc "swap timeout exits 1" 1 \
+    fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/swap.sh" qwen
+
+fake_reset; fake_state "halogen-flash running rm"
+restart_log="$SANDBOX/restart.log"
+check "gate restart answers at once" "Restarting" \
+    bash -c "printf '{\"prompt\":\"/halogen restart\"}' | HFS_RESTART_LOG='$restart_log' PATH='$FAKEBIN:$PATH' '$REPO/.claude/hooks/hfs-gate.sh'"
+for _ in $(seq 20); do
+    grep -q "Live:" "$restart_log" 2>/dev/null && break
+    sleep 1
+done
+grep -q "Live:" "$restart_log" \
+    && ok "the detached restart brings the model back" || bad "the detached restart never finished"
+
+fake_reset
+check "gate start waits for the model" "Live:" \
+    bash -c "printf '{\"prompt\":\"/halogen start\"}' | PATH='$FAKEBIN:$PATH' '$REPO/.claude/hooks/hfs-gate.sh'"
+
+printf '{"env":{"FOO":"bar"},"model":"something-else"}\n' > "$SANDBOX/settings.json"
+check "claude-config points Claude at the server" "ANTHROPIC_BASE_URL" \
+    fakes env CLAUDE_SETTINGS="$SANDBOX/settings.json" "$REPO/claude-config.sh"
+grep -q '"FOO": "bar"' "$SANDBOX/settings.json" \
+    && ok "claude-config keeps foreign keys" || bad "claude-config dropped foreign keys"
+[ -f "$SANDBOX/settings.json.bak" ] && ok "claude-config keeps a backup" || bad "no backup was kept"
+check "claude-config is idempotent" "Nothing changed" \
+    fakes env CLAUDE_SETTINGS="$SANDBOX/settings.json" "$REPO/claude-config.sh"
+
+fake_reset; fake_state "halogen-flash running"
+check "init wires the Claude settings" "ANTHROPIC_BASE_URL" \
+    fakes env CLAUDE_SETTINGS="$SANDBOX/settings-init.json" "$REPO/init.sh"
+grep -q ANTHROPIC_BASE_URL "$SANDBOX/settings-init.json" \
+    && ok "init wrote the Claude settings file" || bad "init left the Claude settings unwritten"
+
 echo "== read-only reports"
 check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
 check "installed.sh lists models" "Installed models:" "$ROOT/installed.sh"
-check "init.sh runs the setup check" "setup check" "$ROOT/init.sh"
+check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
 if [ "${1:-}" = "--online" ]; then
     echo "== online"

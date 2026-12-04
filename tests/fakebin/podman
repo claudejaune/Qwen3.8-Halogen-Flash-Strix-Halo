@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# tests/fakebin/podman — a stand-in podman for the lifecycle tests.
+#
+# Containers live in $FAKE_PODMAN_STATE, one "name state rm" line each:
+# state is running or exited, rm is "rm" when the container was started with
+# --rm (then stopping it removes it, like real podman). Every call is
+# appended to $FAKE_PODMAN_LOG so tests can assert the order things
+# happened in. Like real podman, stopping or removing a container that
+# another one borrows the network from is refused — that is the deadlock the
+# scripts must avoid.
+set -u
+echo "podman $*" >> "$FAKE_PODMAN_LOG"
+
+state_of() {
+    [ -f "$FAKE_PODMAN_STATE" ] && awk -v n="$1" '$1==n{print $2}' "$FAKE_PODMAN_STATE"
+    return 0
+}
+
+set_state() {
+    local tmp
+    tmp="$(mktemp "${FAKE_PODMAN_STATE}.XXXX")"
+    {
+        [ -f "$FAKE_PODMAN_STATE" ] && awk -v n="$1" '$1!=n' "$FAKE_PODMAN_STATE"
+        printf '%s %s\n' "$1" "$2"
+    } > "$tmp"
+    mv -f "$tmp" "$FAKE_PODMAN_STATE"
+}
+
+remove_state() {
+    local tmp
+    tmp="$(mktemp "${FAKE_PODMAN_STATE}.XXXX")"
+    [ -f "$FAKE_PODMAN_STATE" ] && awk -v n="$1" '$1!=n' "$FAKE_PODMAN_STATE" > "$tmp"
+    mv -f "$tmp" "$FAKE_PODMAN_STATE"
+}
+
+# The search service shares the model's network namespace, so it is the one
+# dependent every stop or remove must clear first.
+blocked_by_dependents() {
+    local name="$1"
+    [ "$name" = "halogen-search" ] && return 1
+    [ "$(state_of halogen-search)" = "running" ]
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+    ps)
+        all=0 filter=""
+        args=("$@")
+        for ((i = 0; i < ${#args[@]}; i++)); do
+            case "${args[i]}" in
+                -a) all=1 ;;
+                --filter) filter="${args[i + 1]:-}" ;;
+            esac
+        done
+        [ -f "$FAKE_PODMAN_STATE" ] || exit 0
+        while read -r n s _; do
+            [ "$all" -eq 0 ] && [ "$s" != "running" ] && continue
+            if [ -n "$filter" ]; then
+                want="${filter#name=}"; want="${want//[^a-z-]/}"
+                [ "$n" = "$want" ] || continue
+                echo "Up 5 seconds"
+            else
+                echo "$n"
+            fi
+        done < "$FAKE_PODMAN_STATE"
+        ;;
+    inspect)
+        echo "HALOGEN_IMAGE_VERSION=0.21.0"
+        ;;
+    stop)
+        name="${@: -1}"
+        if blocked_by_dependents "$name"; then
+            echo "Error: container $name has dependent containers which must be removed before it" >&2
+            exit 125
+        fi
+        if [ -f "$FAKE_PODMAN_STATE" ] && awk -v n="$name" '$1==n && $3=="rm"{found=1} END{exit !found}' "$FAKE_PODMAN_STATE"; then
+            remove_state "$name"
+        else
+            set_state "$name" exited
+        fi
+        echo "$name"
+        ;;
+    rm)
+        name="${@: -1}"
+        if blocked_by_dependents "$name"; then
+            echo "Error: container $name has dependent containers which must be removed before it" >&2
+            exit 125
+        fi
+        remove_state "$name"
+        echo "$name"
+        ;;
+    run)
+        name="" rmflag="-"
+        args=("$@")
+        for ((i = 0; i < ${#args[@]}; i++)); do
+            [ "${args[i]}" = "--name" ] && name="${args[i + 1]:-}"
+            [ "${args[i]}" = "--rm" ] && rmflag="rm"
+        done
+        if [ -n "$name" ]; then
+            tmp="$(mktemp "${FAKE_PODMAN_STATE}.XXXX")"
+            {
+                [ -f "$FAKE_PODMAN_STATE" ] && awk -v n="$name" '$1!=n' "$FAKE_PODMAN_STATE"
+                printf '%s running %s\n' "$name" "$rmflag"
+            } > "$tmp"
+            mv -f "$tmp" "$FAKE_PODMAN_STATE"
+        fi
+        echo "fakecontainerid"
+        ;;
+    image)
+        case "${1:-}" in
+            exists) exit 0 ;;
+            inspect) echo "0.21.0" ;;
+        esac
+        ;;
+    unshare)
+        exec "$@"
+        ;;
+    *)
+        exit 0
+        ;;
+esac

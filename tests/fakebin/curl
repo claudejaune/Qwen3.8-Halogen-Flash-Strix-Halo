@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# tests/fakebin/curl — a stand-in curl for the lifecycle tests.
+#
+# It answers like a server that is up: /v1/models gets a model list,
+# everything else succeeds. With FAKE_CURL_FAIL=1 nothing answers, which is
+# how the timeout paths get tested.
+if [ "${FAKE_CURL_FAIL:-0}" = "1" ]; then
+    exit 22
+fi
+if printf '%s\n' "$@" | grep -q '/v1/models'; then
+    echo '{"data":[{"id":"fake-halogen-model"}]}'
+fi
+exit 0

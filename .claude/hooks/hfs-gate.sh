@@ -64,7 +64,7 @@ case "$cmd" in
         declare -n cur_label="MODEL_LABEL_$cur"
         # Detached on purpose: the restart outlives this chat, because the
         # model answering here goes down with it and returns minutes later.
-        setsid nohup "$ROOT/swap.sh" "$cur" </dev/null >>"$ROOT/restart.log" 2>&1 &
+        setsid nohup "$ROOT/swap.sh" "$cur" </dev/null >>"${HFS_RESTART_LOG:-$ROOT/restart.log}" 2>&1 &
         out="Restarting $cur_label so it picks up the new settings. The model answers again in a few minutes; /halogen status shows when it is back. This chat waits until then."
         unset -n cur_label
         ;;
