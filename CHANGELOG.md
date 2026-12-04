@@ -2,7 +2,7 @@
 
 All notable changes are generated from the commit history by ./changelog.sh.
 
-<!-- changelog: 21524da1be690b6f8854d061291182b5f5cec9d8 -->
+<!-- changelog: ab1c07cc2dee51caabb65761dcc5476159b72bd6 -->
 
 ## 2026-12-04
 
@@ -26,6 +26,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - stop the gate from expanding wildcards in command arguments
 - wait for the model container before starting the search service
 - restore the project hook so /halogen answers without a model
+- keep changelog refreshes out of the changelog
 
 ### Changed
 - grow the changelog incrementally from its marker
