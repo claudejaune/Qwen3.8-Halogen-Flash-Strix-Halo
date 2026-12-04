@@ -28,8 +28,11 @@ stop_one() {
 }
 
 API_KEY=""
+PORT=8731
 if [ -f "$SCRIPT_DIR/config.env" ]; then
     API_KEY=$(grep -m1 '^HALOGEN_API_KEY=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
+    PORT=$(grep -m1 '^PORT=' "$SCRIPT_DIR/config.env" | cut -d= -f2-)
+    PORT="${PORT:-8731}"
 fi
 
 TARGET="${1:-}"
@@ -37,16 +40,20 @@ case "$TARGET" in
     qwen|inkling) ;;
     "")
         if running halogen-inkling; then
-            echo "Live: Inkling"
+            name=halogen-inkling; label=Inkling
         elif running halogen-flash; then
-            echo "Live: Qwen3.8-Flash-Next"
+            name=halogen-flash; label=Qwen3.8-Flash-Next
         else
-            echo "No model is running. Start one: ./swap.sh qwen|inkling"
+            echo "Halogen Flash: not running."
+            echo "Start it: ./swap.sh qwen (or ./run.sh), or ./swap.sh inkling"
             exit 0
         fi
-        curl -s -m 5 -H "Authorization: Bearer ${API_KEY:-none}" http://127.0.0.1:8731/v1/models \
+        status=$(podman ps --format '{{.Status}}' --filter "name=^${name}$")
+        version=$(podman inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HALOGEN_IMAGE_VERSION=//p')
+        echo "Halogen Flash: running — $label"
+        echo "Server: $status, port $PORT${version:+, version $version}"
+        curl -s -m 5 -H "Authorization: Bearer ${API_KEY:-none}" "http://127.0.0.1:${PORT}/v1/models" \
             | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"][0]; print("Model:", d["id"], "| context:", d.get("max_model_len", d.get("context_length", "?")), "tokens")' 2>/dev/null || true
-        podman ps --format '{{.Names}} {{.Status}}' | grep -E 'halogen-flash|halogen-inkling' || true
         exit 0
         ;;
     *)
@@ -66,7 +73,7 @@ fi
 
 echo "Starting ${TARGET}... waiting for it to answer (a cold start reads the model first, a few minutes)."
 deadline=$(( $(date +%s) + READY_TIMEOUT ))
-while ! curl -sf -m 3 -H "Authorization: Bearer ${API_KEY:-none}" http://127.0.0.1:8731/v1/models >/dev/null 2>&1; do
+while ! curl -sf -m 3 -H "Authorization: Bearer ${API_KEY:-none}" "http://127.0.0.1:${PORT}/v1/models" >/dev/null 2>&1; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
         echo "Error: ${TARGET} did not answer within $(( READY_TIMEOUT / 60 )) minutes. Check: podman logs ${TARGET}" >&2
         exit 1
