@@ -105,6 +105,7 @@ done
 check "help shows aliases" "(reload)" "$ROOT/help.sh"
 check "help shows argument hints" "[confirm]" "$ROOT/help.sh"
 check "gate rejects an unknown command" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen nosuch\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+check "gate passes a wildcard as a plain name" "Unknown model" bash -c "printf '{\"prompt\":\"/halogen use *\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the hfs shortcut works" "Commands:" bash -c "printf '{\"prompt\":\"hfs help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the namespaced status form works" "Halogen Flash" bash -c "printf '{\"prompt\":\"/halogen:status\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the doubled legacy form still answers" "Commands:" bash -c "printf '{\"prompt\":\"/halogen:halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"

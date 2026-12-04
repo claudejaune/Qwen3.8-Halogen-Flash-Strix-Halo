@@ -26,6 +26,10 @@ case "$prompt" in
     *) exit 0 ;;
 esac
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+# Word splitting when a command takes arguments is deliberate: "use qwen
+# --force" must become three arguments. Globbing stays off so a stray "*"
+# reaches the scripts as itself and meets the registry, not the filesystem.
+set -f
 
 case "$cmd" in
     ""|status)
