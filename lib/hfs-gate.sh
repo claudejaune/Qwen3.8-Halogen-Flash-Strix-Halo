@@ -20,7 +20,7 @@ case "$prompt" in
 esac
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
 
-usage="Commands: status (what runs now), start (start Qwen), qwen or inkling (switch model), stop (stop the server), models (list Peonist AI models on Hugging Face), installed (models on this machine), delete qwen|inkling (remove a model, asks to confirm), init (check a new setup). Example: /halogen status"
+usage="Commands: status (what runs now), start (start Qwen), use qwen|inkling (switch to an installed model), stop (stop the server), models (list Peonist AI models on Hugging Face), installed (models on this machine), delete qwen|inkling (remove a model, asks to confirm), init (check a new setup). Example: /halogen use inkling"
 
 case "$cmd" in
     ""|status)
@@ -29,8 +29,8 @@ case "$cmd" in
         else
             out=$("$ROOT/swap.sh" 2>&1)
         fi ;;
-    start|qwen) out=$("$ROOT/swap.sh" qwen 2>&1) ;;
-    inkling)    out=$("$ROOT/swap.sh" inkling 2>&1) ;;
+    start)      out=$("$ROOT/swap.sh" qwen 2>&1) ;;
+    use*)       set -- $cmd; shift; out=$("$ROOT/use.sh" "$@" 2>&1) ;;
     stop)       out=$("$ROOT/stop.sh" 2>&1) ;;
     models)     out=$("$ROOT/models.sh" 2>&1) ;;
     installed)  out=$("$ROOT/installed.sh" 2>&1) ;;
