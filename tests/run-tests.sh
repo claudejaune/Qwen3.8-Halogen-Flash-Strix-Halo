@@ -228,6 +228,14 @@ check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
 check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
 check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
+echo "== changelog generator"
+check "changelog.sh rebuilds from history" "rebuilt" "$ROOT/changelog.sh"
+if git -C "$ROOT" diff --quiet CHANGELOG.md 2>/dev/null; then
+    ok "the rebuilt changelog matches the committed one"
+else
+    bad "the rebuilt changelog differs from the committed one"
+fi
+
 echo "== weights freshness (fake Hugging Face listing)"
 WF="$SANDBOX/wf"
 mkdir -p "$WF/models"
