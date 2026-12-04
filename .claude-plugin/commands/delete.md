@@ -1,0 +1,6 @@
+---
+description: Delete a downloaded model (asks to confirm first)
+argument-hint: [qwen|inkling] [confirm]
+---
+
+A hook normally answers this before it reaches you. If you see it, run "$HALOGEN_REPO_DIR/delete.sh $ARGUMENTS" and present its lines; never add `confirm` yourself — the user types it.

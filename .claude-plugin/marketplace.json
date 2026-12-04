@@ -1,0 +1,14 @@
+{
+  "name": "halogen",
+  "description": "Claude Code controls for the Halogen Flash server",
+  "owner": {
+    "name": "RAprogramm"
+  },
+  "plugins": [
+    {
+      "name": "halogen",
+      "source": ".",
+      "description": "Status, start, stop, model switching, and install checks for the Halogen Flash server, answered without a model request"
+    }
+  ]
+}
