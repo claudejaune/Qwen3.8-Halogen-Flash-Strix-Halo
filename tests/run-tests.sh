@@ -210,6 +210,50 @@ check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
 check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
 check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
+echo "== weights freshness (fake Hugging Face listing)"
+WF="$SANDBOX/wf"
+mkdir -p "$WF/models"
+cp "$ROOT"/*.sh "$WF/"
+cp -r "$ROOT/lib" "$WF/"
+{ grep -v '^MODELS_DIR=' "$ROOT/config.env"; echo "MODELS_DIR=$WF/models"; } > "$WF/config.env"
+wf_ck="$(selected_checkpoint "$(server_setting HALOGEN_CHECKPOINT)" "$WF/models")"
+wf_files=()
+while read -r f; do
+    wf_files+=("$f")
+done < <(quant_files "$wf_ck")
+[ "$(server_setting HALOGEN_VISION_TOWER)" = "1" ] && wf_files+=("$HF_VISION_FILE")
+tree="$SANDBOX/tree.json"
+python3 - "$tree" "$WF/models" "${wf_files[@]}" <<'PY'
+import json, os, sys
+entries = []
+for i, f in enumerate(sys.argv[3:]):
+    size = 1024 * (i + 1)
+    entries.append({"path": f, "lfs": {"size": size}})
+    with open(os.path.join(sys.argv[2], f), "wb") as fh:
+        fh.truncate(size)
+json.dump(entries, open(sys.argv[1], "w"))
+PY
+wf_fresh() {
+    env PATH="$FAKEBIN:$PATH" FAKE_TREE_FILE="$tree" \
+        bash -c '. "$1/lib/common.sh"; weights_fresh' _ "$WF" 2>/dev/null
+}
+[ "$(wf_fresh)" = "current" ] && ok "matching sizes read as current" || bad "matching sizes: $(wf_fresh)"
+truncate -s 2048 "$WF/models/$wf_ck"
+[ "$(wf_fresh)" = "changed" ] && ok "a different size reads as changed" || bad "changed size: $(wf_fresh)"
+[ -z "$(env PATH="$FAKEBIN:$PATH" FAKE_CURL_FAIL=1 bash -c '. "$1/lib/common.sh"; weights_fresh' _ "$WF" 2>/dev/null)" ] \
+    && ok "an unreachable listing says nothing" || bad "offline freshness claimed something"
+if "$ROOT/status.sh" | grep -q $'\033'; then
+    bad "status colours a captured pipe"
+else
+    ok "status stays plain when captured"
+fi
+script -qec "'$ROOT/status.sh'" /dev/null > "$SANDBOX/pty.out" 2>&1
+if grep -q $'\033' "$SANDBOX/pty.out"; then
+    ok "status colours a real terminal"
+else
+    bad "status stayed colourless on a terminal"
+fi
+
 if [ "${1:-}" = "--online" ]; then
     echo "== online"
     check "models.sh lists the author's models" "on Hugging Face" "$ROOT/models.sh"

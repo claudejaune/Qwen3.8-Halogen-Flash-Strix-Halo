@@ -11,19 +11,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-echo "Halogen Flash — models on this machine:"
+hfs_init_colors
+
+echo "${C_BOLD}Halogen Flash${C_OFF} — models on this machine:"
 for key in "${MODEL_KEYS[@]}"; do
     declare -n label="MODEL_LABEL_$key"
     declare -n container="MODEL_CONTAINER_$key"
     dir="$(model_dir "$key")"
     shown="${dir/#$HOME/~}"
     if [ -d "$dir" ]; then
-        state="installed · $(du -sh "$dir" 2>/dev/null | cut -f1)"
+        state="${C_GREEN}installed${C_OFF} · $(du -sh "$dir" 2>/dev/null | cut -f1)"
         newest="$(find "$dir" -name '*.hgn' -printf '%TY-%Tm-%Td\n' 2>/dev/null | sort -r | head -1)"
         [ -n "$newest" ] && state="$state · since $newest"
-        podman_container_running "$container" && state="$state · running now"
+        podman_container_running "$container" && state="$state · ${C_BOLD}running now${C_OFF}"
     else
-        state="not installed · $shown"
+        state="${C_YELLOW}not installed${C_OFF} · $shown"
     fi
     printf '  %-20s%s\n' "$label" "$state"
     drift="$(model_dir_check "$key" || true)"

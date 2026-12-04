@@ -225,6 +225,17 @@ err()   { echo -e "\033[1;31m[ERR ]\033[0m  $*" >&2; exit 1; }
 
 have() { command -v "$1" &>/dev/null; }
 
+# hfs_init_colors — ANSI styles for scripts that print reports. A terminal
+# gets color; output captured by the hook or a pipe stays plain, and
+# NO_COLOR is respected. Call it once at the start of a report script.
+hfs_init_colors() {
+    C_BOLD="" C_DIM="" C_GREEN="" C_YELLOW="" C_RED="" C_OFF=""
+    if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+        C_BOLD=$'\033[1m' C_DIM=$'\033[2m' C_GREEN=$'\033[32m'
+        C_YELLOW=$'\033[33m' C_RED=$'\033[31m' C_OFF=$'\033[0m'
+    fi
+}
+
 # valid_ipv4_address <value> — true for a dotted-quad IPv4 address: four
 # decimal octets 0-255. Names and IPv6 are rejected: a published port is
 # bound to an address, and podman wants the address spelled in full.
@@ -685,6 +696,43 @@ other_quant_files() {
     else
         printf '%s\n' "$HF_HT43_CHECKPOINT_FILE" "$HF_LEGACY_CHECKPOINT_FILE" "$HF_LEGACY_OVERLAY_FILE"
     fi
+}
+
+# weights_fresh — "current" when every weight file this deployment runs
+# matches the size the Hugging Face repo lists right now, "changed" when a
+# size differs, and nothing when the repo cannot be reached: an offline
+# report says nothing about freshness, so the caller drops the line. Sizes
+# are compared, never hashes: the listing answers in a second, hashing a
+# full weight set would take minutes.
+weights_fresh() {
+    local dir ck json f
+    dir="$(model_dir qwen)"
+    ck="$(selected_checkpoint "$(server_setting HALOGEN_CHECKPOINT)" "$dir")"
+    json="$(curl -fsSL --connect-timeout 3 --max-time 5 "$HF_TREE_API" 2>/dev/null)" || return 1
+    local -a files=()
+    while read -r f; do
+        [ -n "$f" ] && files+=("$f")
+    done < <(quant_files "$ck")
+    [ "$(server_setting HALOGEN_VISION_TOWER)" = "1" ] && files+=("$HF_VISION_FILE")
+    HFS_WF_JSON="$json" HFS_WF_DIR="$dir" python3 - "${files[@]}" <<'PY'
+import json, os, sys
+tree = {e["path"]: (e.get("lfs") or {}).get("size") for e in json.loads(os.environ["HFS_WF_JSON"])}
+d = os.environ["HFS_WF_DIR"]
+for f in sys.argv[1:]:
+    want = tree.get(f)
+    if want is None:
+        continue
+    try:
+        got = os.path.getsize(os.path.join(d, f))
+    except OSError:
+        print("changed")
+        break
+    if got != want:
+        print("changed")
+        break
+else:
+    print("current")
+PY
 }
 
 # quant_floor_gib <file-name> — the local size floor in GiB, used only when

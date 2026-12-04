@@ -9,6 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
+hfs_init_colors
+
 API_KEY="$(server_setting HALOGEN_API_KEY)"
 PORT="$(server_setting PORT)"
 
@@ -38,7 +40,7 @@ fi
 
 status=$(podman ps --format '{{.Status}}' --filter "name=^${name}$")
 version=$(podman inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HALOGEN_IMAGE_VERSION=//p')
-echo "Halogen Flash — $label ($status)"
+echo "${C_BOLD}Halogen Flash${C_OFF} — $label ($status)"
 printf '  %-12s%s\n' Version "${version:+$version · }port $PORT"
 # The server itself answers /health and /metrics: context, vision, slots,
 # speed, token totals, KV cache. Everything here is read, never changed;
@@ -85,10 +87,15 @@ if kv and pool:
     else:
         line("KV cache", f"{kv} · pool {pool:,} positions")
 PYEOF
+fresh="$(weights_fresh 2>/dev/null)" || true
+case "$fresh" in
+    current) printf '  %-12s%s\n' Weights "${C_GREEN}current${C_OFF}${C_DIM} — matches the Hugging Face listing${C_OFF}" ;;
+    changed) printf '  %-12s%s\n' Weights "${C_YELLOW}upstream files changed${C_OFF} — ./setup.sh re-checks and repairs" ;;
+esac
 if podman_container_running "$HFS_SEARCH_CONTAINER"; then
-    printf '  %-12s%s\n' "Web search" "on — the local service answers"
+    printf '  %-12s%s\n' "Web search" "${C_GREEN}on${C_OFF} — the local service answers"
 elif podman_container_exists "$HFS_SEARCH_CONTAINER"; then
-    printf '  %-12s%s\n' "Web search" "off — stopped. Start it: ./search.sh start"
+    printf '  %-12s%s\n' "Web search" "${C_YELLOW}off${C_OFF} — stopped. Start it: ./search.sh start"
 else
-    printf '  %-12s%s\n' "Web search" "off — not set up: ./search.sh install"
+    printf '  %-12s%s\n' "Web search" "${C_YELLOW}off${C_OFF} — not set up: ./search.sh install"
 fi

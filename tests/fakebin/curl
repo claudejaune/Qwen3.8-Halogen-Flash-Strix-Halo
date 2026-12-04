@@ -10,4 +10,7 @@ fi
 if printf '%s\n' "$@" | grep -q '/v1/models'; then
     echo '{"data":[{"id":"fake-halogen-model"}]}'
 fi
+if [ -n "${FAKE_TREE_FILE:-}" ] && printf '%s\n' "$@" | grep -q 'huggingface.co'; then
+    cat "$FAKE_TREE_FILE"
+fi
 exit 0
