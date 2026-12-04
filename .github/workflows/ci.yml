@@ -15,6 +15,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          # The changelog gate rebuilds CHANGELOG.md from the whole history,
+          # so the checkout must carry all of it, tags included.
+          fetch-depth: 0
 
       - name: Install tools
         env:
