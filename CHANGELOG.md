@@ -44,6 +44,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Fixed
+- clear the shellcheck warnings the CI checker reports
 - keep changelog refreshes out of the changelog
 - stop the gate from expanding wildcards in command arguments
 - wait for the model container before starting the search service

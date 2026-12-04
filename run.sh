@@ -211,7 +211,14 @@ if (( WEIGHTS_RC != 0 )); then
     if (( DOWNLOAD_GIB == 0 )); then
         DOWNLOAD_GIB="$(quant_download_gib "$CK_BASE")"
     fi
-    if ask_yes_no "  Download / repair the missing weights now (~${DOWNLOAD_GIB} GiB)?" y; then
+    if [[ ! -t 0 ]]; then
+        # No terminal (a detached or scripted start): never answer the
+        # download prompt on the user's behalf — a gigabyte-sized download
+        # must stay a deliberate choice. The engine's own HALOGEN_DOWNLOAD
+        # still fetches a missing checkpoint on start.
+        warn "Not a terminal: skipping the download offer. A missing checkpoint"
+        warn "is fetched by the engine on start; a corrupt one needs ./setup.sh."
+    elif ask_yes_no "  Download / repair the missing weights now (~${DOWNLOAD_GIB} GiB)?" y; then
         if have podman && ! podman image exists "$HALOGEN_IMAGE" 2>/dev/null; then
             info "Pulling the image first (its own 'hf' does the download)..."
             podman pull "$HALOGEN_IMAGE" || warn "Image pull failed."

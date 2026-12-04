@@ -32,6 +32,22 @@ jobs:
       - name: Shellcheck
         run: shellcheck -S warning *.sh lib/*.sh .claude/hooks/*.sh
 
+      - name: Provide a test config
+        run: |
+          # config.env is machine-local and gitignored; the suite needs one to
+          # exercise the paths that read it. These values are test fixtures:
+          # nothing here downloads or starts anything real.
+          mkdir -p /tmp/hfs-test-models
+          cat > config.env <<'EOF'
+          BIND_HOST=127.0.0.1
+          PORT=9999
+          MODELS_DIR=/tmp/hfs-test-models
+          HALOGEN_IMAGE=ghcr.io/peonist-ai/halogen-flash-server:latest
+          HALOGEN_API_KEY=hl-gn-000000000000000000000000
+          HALOGEN_KV_SLOTS=4
+          HALOGEN_EXTRA_ENV=HALOGEN_WEB_SEARCH_URL=http://127.0.0.1:8899
+          EOF
+
       - name: Test suite
         run: ./tests/run-tests.sh
 
