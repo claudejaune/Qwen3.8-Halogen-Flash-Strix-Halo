@@ -10,13 +10,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-running() { have podman && podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$1"; }
-
 TARGET="${1:-}"
 CONFIRM="${2:-}"
-case "$TARGET" in
-    qwen|inkling) ;;
-    *) echo "Usage: ./delete.sh [qwen|inkling] [confirm]" >&2; exit 1 ;;
+case " ${MODEL_KEYS[*]} " in
+    *" $TARGET "*) ;;
+    *) echo "Usage: ./delete.sh [$(IFS='|'; printf '%s' "${MODEL_KEYS[*]}")] [confirm]" >&2; exit 1 ;;
 esac
 
 declare -n label="MODEL_LABEL_$TARGET"
@@ -27,7 +25,7 @@ if [ ! -d "$dir" ]; then
     echo "$label is not installed ($dir)."
     exit 0
 fi
-if running "$container"; then
+if podman_container_running "$container"; then
     echo "$label is running now. Stop it first: ./stop.sh"
     exit 1
 fi

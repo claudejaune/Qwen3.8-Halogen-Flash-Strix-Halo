@@ -9,13 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-running() { have podman && podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$1"; }
-
-PORT=8731
-if [ -f "$SCRIPT_DIR/config.env" ]; then
-    cfg_port=$(grep -m1 '^PORT=' "$SCRIPT_DIR/config.env" | cut -d= -f2- || true)
-    PORT="${cfg_port:-8731}"
-fi
+PORT="$(server_setting PORT)"
 
 ready=1
 echo "Halogen Flash setup check:"
@@ -36,26 +30,47 @@ else
     ready=0
 fi
 
-qwen_dir="$(model_dir qwen)"
-if [ -d "$qwen_dir" ]; then
-    echo "OK: Qwen3.8-Flash-Next is installed in $qwen_dir."
+first_key="${MODEL_KEYS[0]}"
+declare -n first_label="MODEL_LABEL_$first_key"
+first_dir="$(model_dir "$first_key")"
+if [ -d "$first_dir" ]; then
+    echo "OK: $first_label is installed in $first_dir."
 else
-    echo "No model installed yet. Qwen3.8-Flash-Next is the best model today; ./setup.sh downloads it (~110 GiB)."
+    echo "No model installed yet. $first_label is the best model today; ./setup.sh downloads it (~110 GiB)."
     ready=0
 fi
 
-if running "$MODEL_CONTAINER_qwen" || running "$MODEL_CONTAINER_inkling"; then
+server_up=0
+for key in "${MODEL_KEYS[@]}"; do
+    declare -n candidate="MODEL_CONTAINER_$key"
+    if podman_container_running "$candidate"; then
+        server_up=1
+    fi
+    unset -n candidate
+done
+if [ "$server_up" -eq 1 ]; then
     echo "OK: the server answers. Details: /halogen status"
 else
     echo "The server is not running. Start it with: /halogen start"
 fi
 
-if [ -z "${ANTHROPIC_BASE_URL:-}" ]; then
+if [ -z "${ANTHROPIC_BASE_URL:-}" ] && [ -n "$PORT" ]; then
     echo "To run Claude Code on this server: set ANTHROPIC_BASE_URL to http://127.0.0.1:$PORT and the key from config.env, then pick the model in /model."
 fi
 
 if [ "$ready" -eq 1 ]; then
     echo "Everything is ready. /halogen status shows the server."
+elif [ "$server_up" -eq 0 ] && have podman && have curl && have python3; then
+    # Nothing is set up yet and the tools are here: start the author's setup
+    # detached. It answers its own prompts with their defaults on EOF stdin.
+    if pgrep -f "$SCRIPT_DIR/setup.sh" >/dev/null 2>&1; then
+        echo "The download is already running. Watch: /halogen status"
+    else
+        setsid nohup "$SCRIPT_DIR/setup.sh" </dev/null >"$SCRIPT_DIR/setup.log" 2>&1 &
+        echo "Starting the download of $first_label (~110 GiB) in the background."
+        echo "It keeps running after this answer. Watch: /halogen status"
+        echo "When it is down, start the server: /halogen run"
+    fi
 else
     echo "Fix the lines above, then run /halogen init again."
 fi

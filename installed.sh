@@ -10,15 +10,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-running() { have podman && podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$1"; }
-
 echo "Installed models:"
 for key in "${MODEL_KEYS[@]}"; do
     declare -n label="MODEL_LABEL_$key"
     declare -n container="MODEL_CONTAINER_$key"
     dir="$(model_dir "$key")"
     live=""
-    if running "$container"; then live=" — running now"; fi
+    if podman_container_running "$container"; then live=" — running now"; fi
     if [ -d "$dir" ]; then
         echo "$label: installed in $dir ($(du -sh "$dir" 2>/dev/null | cut -f1))$live"
     else
