@@ -8,7 +8,6 @@
 # on this machine can be confused with this one.
 set -euo pipefail
 
-CONTAINER_NAME="halogen-flash"
 GRACE=60
 
 have() { command -v "$1" &>/dev/null; }
@@ -18,16 +17,21 @@ if ! have podman; then
     exit 1
 fi
 
-if ! podman container exists "$CONTAINER_NAME" 2>/dev/null; then
-    echo "No halogen container found (name: $CONTAINER_NAME)."
+found=0
+for name in halogen-flash halogen-inkling; do
+    if podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$name"; then
+        found=1
+        if [ "$name" = halogen-inkling ]; then
+            echo "Stopping Inkling..."
+        else
+            echo "Stopping Halogen Flash..."
+        fi
+        podman stop -t "$GRACE" "$name"
+    fi
+done
+
+if [ "$found" -eq 0 ]; then
+    echo "No halogen container found (names: halogen-flash, halogen-inkling)."
     exit 0
 fi
-
-if ! podman ps --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER_NAME"; then
-    echo "Container '$CONTAINER_NAME' exists but is not running."
-    exit 0
-fi
-
-echo "Stopping Halogen Flash..."
-podman stop -t "$GRACE" "$CONTAINER_NAME"
 echo "Stopped."

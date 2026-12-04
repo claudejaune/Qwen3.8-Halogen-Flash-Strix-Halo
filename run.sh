@@ -7,6 +7,21 @@
 #   --lowvram  use the 8-bit KV cache for this start, whatever model is configured
 set -euo pipefail
 
+if [[ "${1:-}" == "inkling" ]]; then
+    if podman ps --format '{{.Names}}' 2>/dev/null | grep -qx halogen-flash; then
+        echo "Stopping Qwen3.8-Flash-Next: Inkling needs the same port."
+        podman stop -t 60 halogen-flash
+    fi
+    podman rm -f halogen-inkling 2>/dev/null || true
+    exec podman run --rm --name halogen-inkling \
+      -p 127.0.0.1:8731:8731 \
+      --device /dev/kfd --device /dev/dri --group-add keep-groups \
+      --security-opt seccomp=unconfined --ipc=host --ulimit memlock=-1:-1 \
+      -e HALOGEN_CTX=262144 \
+      -v "$HOME/models/halogen-inkling:/models:ro" \
+      ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="$SCRIPT_DIR/config.env"
 CONTAINER_NAME="halogen-flash"
