@@ -57,8 +57,10 @@ def get(path):
                                  headers={"Authorization": f"Bearer {key}"})
     with urllib.request.urlopen(req, timeout=5) as r:
         return r.read().decode()
-def line(label, text, color=""):
-    print(f"  {label:<12}{color}{text}{OFF if color else ''}")
+def c(col, text):
+    return f"{col}{text}{OFF}" if col else text
+def line(label, text):
+    print(f"  {label:<12}{text}")
 try:
     h = json.loads(get("/health"))
 except Exception:
@@ -71,28 +73,28 @@ except Exception:
 vision = (h.get("vision") or {}).get("enabled")
 ctx = h.get("context")
 if ctx:
-    line("Context", f"{ctx:,} tokens"
-         + (f' · vision {"on" if vision else "off"}' if vision is not None else ""), B)
+    line("Context", c(B, f"{ctx:,} tokens"
+         + (f' · vision {"on" if vision else "off"}' if vision is not None else "")))
 slots, inflight, queued = h.get("slots"), h.get("in_flight", 0), h.get("queued", 0)
 if slots:
-    line("Chats", f"{inflight} of {slots} in use" + (f" · {queued} waiting" if queued else ""),
-         Y if inflight or queued else G)
+    line("Chats", c(Y if inflight or queued else G,
+         f"{inflight} of {slots} in use" + (f" · {queued} waiting" if queued else "")))
 gt, gs = m.get("llamacpp:tokens_predicted_total"), m.get("llamacpp:tokens_predicted_seconds_total")
 if gt and gs and float(gs) > 0:
-    line("Decode", f"{G}{float(gt) / float(gs):.1f}{OFF} tok/s average since start")
+    line("Decode", f"{c(G, f'{float(gt) / float(gs):.1f}')} tok/s average since start")
 pt, ps = m.get("llamacpp:prompt_tokens_total"), m.get("llamacpp:prompt_seconds_total")
 if pt and gt and ps and float(ps) > 0:
-    line("Served", f"{CY}{int(float(pt)):,}{OFF} prompt at"
-         f" {G}{float(pt) / float(ps):,.0f}{OFF} tok/s"
-         f" · {M}{int(float(gt)):,}{OFF} generated")
+    line("Served", f"{c(CY, f'{int(float(pt)):,}')} prompt at"
+         f" {c(G, f'{float(pt) / float(ps):,.0f}')} tok/s"
+         f" · {c(M, f'{int(float(gt)):,}')} generated")
 kv, pool, used = h.get("kv_cache"), h.get("kv_pool_positions"), m.get("llamacpp:kv_cache_tokens")
 if kv and pool:
     if used:
         pct = int(float(used)) * 100 // pool
-        line("KV cache", f"{kv} · {int(float(used)):,} of {pool:,} positions ({pct}%)",
-             G if pct < 70 else (Y if pct < 90 else R))
+        line("KV cache", c(G if pct < 70 else (Y if pct < 90 else R),
+             f"{kv} · {int(float(used)):,} of {pool:,} positions ({pct}%)"))
     else:
-        line("KV cache", f"{kv} · pool {pool:,} positions", G)
+        line("KV cache", c(G, f"{kv} · pool {pool:,} positions"))
 PYEOF
 fresh="$(weights_fresh 2>/dev/null)" || true
 case "$fresh" in
