@@ -5,6 +5,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 ## Unreleased
 
 ### Added
+- generate the changelog with git-cliff and gate it in CI
 - generate the changelog from the commit history
 - color the status values by meaning
 - show weights freshness in status and color terminal reports
@@ -50,6 +51,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Maintenance
+- run with least permissions and no stored credentials
 - name the marketplace after the account
 
 
