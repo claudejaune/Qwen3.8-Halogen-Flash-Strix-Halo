@@ -404,12 +404,12 @@ boot_params_in_config() {
 # confirmation returns non-zero so the caller falls back to the printed
 # commands and the backup stays on disk.
 apply_boot_params() {
-    local p rc=0 args="${MISSING_PARAMS[*]}" stamp current
+    local p rc=0 stamp current
     stamp="$(date +%Y%m%d-%H%M%S)"
 
     case "$BOOT_FAMILY" in
         grubby)
-            sudo grubby --update-kernel=ALL --args="$args" || return 1
+            sudo grubby --update-kernel=ALL --args="${MISSING_PARAMS[*]}" || return 1
             for p in "${MISSING_PARAMS[@]}"; do
                 sudo grubby --info=ALL 2>/dev/null | grep -Fq -- "$p" || rc=1
             done
@@ -417,7 +417,7 @@ apply_boot_params() {
         systemd-boot)
             sudo cp -a /etc/kernel/cmdline "/etc/kernel/cmdline.$stamp.bak" || return 1
             current="$(cat /etc/kernel/cmdline 2>/dev/null)" || return 1
-            printf '%s %s\n' "$current" "$args" | sudo tee /etc/kernel/cmdline >/dev/null || return 1
+            printf '%s %s\n' "$current" "${MISSING_PARAMS[*]}" | sudo tee /etc/kernel/cmdline >/dev/null || return 1
             sudo kernel-install add "$(uname -r)" "/boot/vmlinuz-$(uname -r)" "/boot/initramfs-$(uname -r).img" || return 1
             for p in "${MISSING_PARAMS[@]}"; do
                 grep -Fq -- "$p" /etc/kernel/cmdline 2>/dev/null || rc=1
@@ -425,7 +425,7 @@ apply_boot_params() {
             ;;
         grub)
             sudo cp -a /etc/default/grub "/etc/default/grub.$stamp.bak" || return 1
-            sudo sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=\"\(.*\)\"\$/GRUB_CMDLINE_LINUX_DEFAULT=\"\1 $args\"/" /etc/default/grub || return 1
+            sudo sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=\"\(.*\)\"\$/GRUB_CMDLINE_LINUX_DEFAULT=\"\1 ${MISSING_PARAMS[*]}\"/" /etc/default/grub || return 1
             # shellcheck disable=SC2086  # a fixed two-word command from the case above
             $GRUB_REBUILD || return 1
             for p in "${MISSING_PARAMS[@]}"; do

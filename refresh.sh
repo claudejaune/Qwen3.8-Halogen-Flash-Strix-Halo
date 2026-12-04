@@ -416,6 +416,7 @@ offer_v2_repoint() {
     if ask_yes_no "  Switch to v2? (Keeps the old model on disk.)" y; then
         local backup_path
         backup_path="$(rewrite_config_key HALOGEN_CHECKPOINT "/models/$HF_CHECKPOINT_FILE" "" HALOGEN_IMAGE)"
+        # shellcheck disable=SC2034  # read back by the checkpoint helpers in lib/common.sh
         HALOGEN_CHECKPOINT="/models/$HF_CHECKPOINT_FILE"
         ok "config.env now selects v2 (backup: $backup_path)"
         if [[ -n "$new_sha" ]]; then
@@ -490,6 +491,7 @@ else
     if ask_yes_no "  Generate an API key? (RECOMMENDED)" y; then
         NEW_KEY="$(generate_api_key)"
         backup_path="$(rewrite_config_key HALOGEN_API_KEY "$NEW_KEY" "" HALOGEN_IMAGE)"
+        # shellcheck disable=SC2034  # keeps the loaded config in step with the rewritten config.env
         HALOGEN_API_KEY="$NEW_KEY"
         ok "API key added: $NEW_KEY"
         ok "config.env updated (backup: $backup_path)"
@@ -502,7 +504,6 @@ echo ""
 
 # ── Weights ──────────────────────────────────────────────────────────────────
 info "=== Model Weights ==="
-CK_OVERLAY="$CK_PATH.overlay.hgn"
 VISION_PATH="$MODELS_DIR/$VISION_FILE"
 CHECKPOINT="$CK_BASE"
 
