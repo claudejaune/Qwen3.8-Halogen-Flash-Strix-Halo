@@ -94,7 +94,18 @@ gate_out=$(printf '{"prompt":"hello there"}' | "$ROOT/.claude/hooks/hfs-gate.sh"
 check "gate help lists the commands" "Commands:" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "gate help names every model key" "${MODEL_KEYS[0]}" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "gate help offers restart" "/halogen restart" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
-check "gate help shows argument levels" "<model> [confirm]" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+check "gate help shows argument levels" "[confirm]" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+
+echo "== help generator"
+help_out="$("$ROOT/help.sh")"
+missing=""
+for f in "$ROOT"/.claude-plugin/commands/*.md; do
+    stem="$(basename "$f" .md)"
+    printf '%s' "$help_out" | grep -q "/halogen $stem" || missing="$missing $stem"
+done
+[ -z "$missing" ] && ok "help lists every command file" || bad "help is missing:$missing"
+check "help shows aliases" "(reload)" "$ROOT/help.sh"
+check "help shows argument hints" "[confirm]" "$ROOT/help.sh"
 check "gate rejects an unknown command" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen nosuch\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the hfs shortcut works" "Commands:" bash -c "printf '{\"prompt\":\"hfs help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the namespaced status form works" "Halogen Flash" bash -c "printf '{\"prompt\":\"/halogen:status\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
@@ -121,7 +132,7 @@ FAKEBIN="$SCRIPT_DIR/fakebin"
 # scripts read the same settings they would at home.
 REPO="$SANDBOX/repo"
 mkdir -p "$REPO"
-cp -r "$ROOT"/*.sh "$ROOT/lib" "$ROOT/.claude" "$ROOT/config.env" "$REPO/"
+cp -r "$ROOT"/*.sh "$ROOT/lib" "$ROOT/.claude" "$ROOT/.claude-plugin" "$ROOT/config.env" "$REPO/"
 export FAKE_PODMAN_STATE="$SANDBOX/state"
 export FAKE_PODMAN_LOG="$SANDBOX/log"
 fakes() { env PATH="$FAKEBIN:$PATH" "$@"; }

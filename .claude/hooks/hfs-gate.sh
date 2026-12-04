@@ -28,27 +28,6 @@ case "$prompt" in
 esac
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
 
-usage="Commands:
-
-  /halogen                    what runs now: model, port, context, speed
-  /halogen status             the same, explicitly
-
-  /halogen start              start the model and wait until it answers
-  /halogen stop               stop the running model
-  /halogen restart            stop and start again; new settings apply
-  /halogen use <model>        switch to an installed model
-  /halogen delete <model> [confirm]
-                              remove a model's files; confirm skips the prompt
-
-  /halogen models             Peonist AI models on Hugging Face
-  /halogen installed          models downloaded to this machine
-  /halogen init               check this machine, set up if missing
-  /halogen help               this list
-
-  <model> is one of: ${MODEL_KEYS[*]}
-  Short form: hfs <command> works the same way
-Example: /halogen use ${MODEL_KEYS[1]:-$first_model}"
-
 case "$cmd" in
     ""|status)
         if [ ! -f "$ROOT/config.env" ]; then
@@ -60,16 +39,7 @@ case "$cmd" in
     use*)       set -- $cmd; shift; out=$("$ROOT/use.sh" "$@" 2>&1) ;;
     stop)       out=$("$ROOT/stop.sh" 2>&1) ;;
     restart|reload)
-        cur="$first_model"
-        for key in "${MODEL_KEYS[@]}"; do
-            declare -n candidate="MODEL_CONTAINER_$key"
-            if podman_container_running "$candidate"; then
-                cur="$key"
-                unset -n candidate
-                break
-            fi
-            unset -n candidate
-        done
+        cur="$(running_model_key)" || cur="$first_model"
         declare -n cur_label="MODEL_LABEL_$cur"
         # Detached on purpose: the restart outlives this chat, because the
         # model answering here goes down with it and returns minutes later.
@@ -81,8 +51,8 @@ case "$cmd" in
     installed)  out=$("$ROOT/installed.sh" 2>&1) ;;
     init)       out=$("$ROOT/init.sh" 2>&1) ;;
     delete*)    set -- $cmd; shift; out=$("$ROOT/delete.sh" "$@" 2>&1) ;;
-    help)       out="$usage" ;;
+    help)       out=$("$ROOT/help.sh" 2>&1) ;;
     *) out="Unknown command: $cmd
-$usage" ;;
+$("$ROOT/help.sh" 2>&1)" ;;
 esac
 printf '%s' "$out" | python3 -c 'import json,sys; msg=sys.stdin.read().strip() or "(no output)"; print(json.dumps({"decision":"block","reason":msg,"suppressOriginalPrompt":True}))'
