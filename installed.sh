@@ -2,9 +2,8 @@
 # installed.sh — Show which Halogen Flash models are on this machine.
 #
 # Labels, folders, and container names come from the model registry in
-# lib/common.sh, which reads them from run.sh and config.env. A drift the
-# registry can see is reported under the model's line. The layout matches
-# status.sh: a label column and one readable line per model.
+# lib/common.sh; the main model's folder follows config.env. The layout
+# matches status.sh: a label column and one readable line per model.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +27,5 @@ for key in "${MODEL_KEYS[@]}"; do
         state="${C_YELLOW}not installed${C_OFF} · $shown"
     fi
     printf '  %-20s%s\n' "$label" "$state"
-    drift="$(model_dir_check "$key" || true)"
-    [ -n "$drift" ] && echo "    Warning: $drift"
     unset -n label container
 done

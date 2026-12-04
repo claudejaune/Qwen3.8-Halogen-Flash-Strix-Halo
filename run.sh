@@ -1,38 +1,28 @@
 #!/usr/bin/env bash
-# run.sh — Start Qwen3.8-Flash-Next via halogen-flash-server using config.env.
+# run.sh — Start a registry model via halogen-flash-server using config.env.
 # Runs in the foreground. Use stop.sh from another terminal to stop it.
 #
-# Usage: ./run.sh [--log] [--lowvram]
+# Usage: ./run.sh [model] [--log] [--lowvram]
+#   model      a model from the registry in lib/common.sh; the first one
+#              (Qwen3.8-Flash-Next) runs when no model is named
 #   --log      also save everything the engine prints to logs/run-<timestamp>.log
 #   --lowvram  use the 8-bit KV cache for this start, whatever model is configured
 set -euo pipefail
 
-if [[ "${1:-}" == "inkling" ]]; then
-    if podman ps --format '{{.Names}}' 2>/dev/null | grep -qx halogen-flash; then
-        echo "Stopping Qwen3.8-Flash-Next: Inkling needs the same port."
-        podman stop -t 60 halogen-flash
-    fi
-    podman rm -f halogen-inkling 2>/dev/null || true
-    exec podman run --rm --name halogen-inkling \
-      -p 127.0.0.1:8731:8731 \
-      --device /dev/kfd --device /dev/dri --group-add keep-groups \
-      --security-opt seccomp=unconfined --ipc=host --ulimit memlock=-1:-1 \
-      -e HALOGEN_CTX=524288 \
-      -v "$HOME/models/halogen-inkling:/models:ro" \
-      ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview
-fi
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+. "$SCRIPT_DIR/lib/common.sh"
 CONFIG_FILE="$SCRIPT_DIR/config.env"
-CONTAINER_NAME="halogen-flash"
 DOWNLOAD_REPO="peonist-ai/halogen-qwen3.8-flash-next"
-DEFAULT_MODELS_DIR="$HOME/models/halogen-models"
 
-# ── Flags ────────────────────────────────────────────────────────────────────
+# ── Arguments ────────────────────────────────────────────────────────────────
+# A bare start runs the main model, tuned by config.env. Any other registry
+# model starts from its own registry entry: image, context, and folder.
 # --log duplicates everything the engine prints into logs/. Off by default:
 # engine output is large and a normal start needs no record of it.
 # --lowvram forces the 8-bit KV cache for this start. It never changes the
-# model — the one in config.env keeps running.
+# model — the one named (or defaulted) here keeps running.
+MODEL_KEY="${MODEL_KEYS[0]}"
 LOG=false
 LOWVRAM=false
 for arg in "$@"; do
@@ -40,8 +30,12 @@ for arg in "$@"; do
         --log) LOG=true ;;
         --lowvram) LOWVRAM=true ;;
         *)
-            echo "Error: unknown option: $arg (usage: ./run.sh [--log] [--lowvram])" >&2
-            exit 1
+            if is_model_key "$arg"; then
+                MODEL_KEY="$arg"
+            else
+                echo "Error: unknown argument: $arg (usage: ./run.sh [model] [--log] [--lowvram])" >&2
+                exit 1
+            fi
             ;;
     esac
 done
@@ -51,11 +45,9 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
     exit 1
 fi
 
-# shellcheck source=lib/common.sh
-. "$SCRIPT_DIR/lib/common.sh"
 require_not_root
 load_config "$CONFIG_FILE"
-MODELS_DIR="${MODELS_DIR:-$DEFAULT_MODELS_DIR}"
+MODELS_DIR="${MODELS_DIR:-$(model_dir qwen)}"
 
 # Validate required vars
 for var in BIND_HOST PORT HALOGEN_IMAGE; do
@@ -107,6 +99,58 @@ if [[ -n "${HALOGEN_KV_POOL_POSITIONS:-}" ]] && (( 10#$HALOGEN_KV_POOL_POSITIONS
     echo "Error: HALOGEN_KV_POOL_POSITIONS must be at least 1, got '$HALOGEN_KV_POOL_POSITIONS' in config.env." >&2
     exit 1
 fi
+
+# The engine port has no authentication and is never published. The API port
+# is fixed at 8731 inside the container and mapped to $PORT on the host;
+# HALOGEN_API_KEY, when set, is what protects that port. BIND_HOST picks the
+# interface the host port is bound to: 0.0.0.0 is every interface, any other
+# address is that one alone.
+if [[ "$BIND_HOST" == "0.0.0.0" ]]; then
+    PUBLISH=(-p "$PORT:8731")
+else
+    PUBLISH=(-p "$BIND_HOST:$PORT:8731")
+fi
+
+# ── Registry models other than the main one ──────────────────────────────────
+# Each starts from its own registry entry: image, context, and folder. The
+# config.env tuning (slots, KV, vision, key) belongs to the main model, so
+# these start with the engine's own defaults plus what the entry names.
+if [[ "$MODEL_KEY" != "${MODEL_KEYS[0]}" ]]; then
+    declare -n m_label="MODEL_LABEL_$MODEL_KEY"
+    declare -n m_container="MODEL_CONTAINER_$MODEL_KEY"
+    declare -n m_image="MODEL_IMAGE_$MODEL_KEY"
+    declare -n m_ctx="MODEL_CTX_$MODEL_KEY"
+    m_dir="$(model_dir "$MODEL_KEY")"
+    m_image="${m_image:-$HALOGEN_IMAGE}"
+    if [[ ! -d "$m_dir" ]]; then
+        echo "Error: $m_label weights are not in $m_dir. Install them first." >&2
+        exit 1
+    fi
+    # Every model answers on the same port, so whatever runs must leave first.
+    for running_key in "${MODEL_KEYS[@]}"; do
+        declare -n r_container="MODEL_CONTAINER_$running_key"
+        if podman_container_running "$r_container"; then
+            echo "Stopping the running model: $m_label needs the same port."
+            podman stop -t "$HFS_GRACE" "$r_container"
+        fi
+        unset -n r_container
+    done
+    podman rm -f "$m_container" 2>/dev/null || true
+    if ! podman image exists "$m_image" 2>/dev/null; then
+        info "Image not found. Pulling $m_image ..."
+        podman pull "$m_image"
+    fi
+    echo "Starting $m_label: context $m_ctx, weights $m_dir."
+    exec podman run --rm --name "$m_container" \
+      "${PUBLISH[@]}" \
+      --device /dev/kfd --device /dev/dri --group-add keep-groups \
+      --security-opt seccomp=unconfined --ipc=host --ulimit memlock=-1:-1 \
+      -e "HALOGEN_CTX=$m_ctx" \
+      -v "$m_dir:/models:ro" \
+      "$m_image"
+fi
+
+CONTAINER_NAME="$MODEL_CONTAINER_qwen"
 
 if [[ ! -d "$MODELS_DIR" ]]; then
     echo "Error: weights directory not found: $MODELS_DIR" >&2
@@ -193,17 +237,6 @@ if (( WEIGHTS_RC != 0 )); then
         warn "checkpoint itself (HALOGEN_DOWNLOAD); a corrupt one will fail."
     fi
     echo ""
-fi
-
-# The engine port has no authentication and is never published. The API port
-# is fixed at 8731 inside the container and mapped to $PORT on the host;
-# HALOGEN_API_KEY, when set, is what protects that port. BIND_HOST picks the
-# interface the host port is bound to: 0.0.0.0 is every interface, any other
-# address is that one alone.
-if [[ "$BIND_HOST" == "0.0.0.0" ]]; then
-    PUBLISH=(-p "$PORT:8731")
-else
-    PUBLISH=(-p "$BIND_HOST:$PORT:8731")
 fi
 
 # The container name must be free: podman refuses a --rm run whose name is
@@ -310,7 +343,7 @@ fi
 # Print connection info
 echo ""
 echo "============================================"
-echo " Qwen3.8-Flash-Next Server (halogen-flash)"
+echo " ${MODEL_LABEL_qwen} Server ($CONTAINER_NAME)"
 echo "============================================"
 echo ""
 echo "  Image:      $(image_display "$HALOGEN_IMAGE")"

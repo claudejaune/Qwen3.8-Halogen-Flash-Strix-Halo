@@ -33,54 +33,44 @@ HF_TREE_API="https://huggingface.co/api/models/$HF_REPO_ID/tree/main"
 HF_RESOLVE_URL="https://huggingface.co/$HF_REPO_ID/resolve/main"
 
 # ── Model registry ───────────────────────────────────────────────────────────
-# The models this repo runs, with their labels, container names, and folders.
-# run.sh is the source of truth: names and folders are read from it here, so
-# scripts that list, install, or delete models can never drift from what
-# actually starts. The fallbacks match the current run.sh; model_dir_check()
-# reports any drift it can see.
+# The models this repo runs: labels, container names, folders, and what each
+# one needs to start. The registry is the single source of truth: run.sh
+# starts any model named here from these values, and the scripts that list,
+# switch, or delete models read the same ones, so nothing can drift.
 HFS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-_run_sh_value() { # <sed-script> <fallback>
-    local v
-    v=$(sed -n "$1" "$HFS_ROOT/run.sh" 2>/dev/null | head -1)
-    printf '%s' "${v:-$2}"
-}
 
 MODEL_KEYS=(qwen inkling)
 MODEL_LABEL_qwen="Qwen3.8-Flash-Next"
 MODEL_LABEL_inkling="Inkling"
-MODEL_CONTAINER_qwen="$(_run_sh_value 's/^CONTAINER_NAME="\(.*\)"/\1/p' halogen-flash)"
-MODEL_CONTAINER_inkling="$(_run_sh_value 's/.*--name \([a-z-]*\).*/\1/p' halogen-inkling)"
+MODEL_CONTAINER_qwen="halogen-flash"
+MODEL_CONTAINER_inkling="halogen-inkling"
+# The image a model runs in. Empty means config.env decides: that image is
+# the one setup.sh installs and refresh.sh updates. A model that ships only
+# in its own build names it here instead.
+MODEL_IMAGE_qwen=""
+MODEL_IMAGE_inkling="ghcr.io/peonist-ai/halogen-flash-server:0.20.7-inkling-preview"
+# The context a model needs. Empty means config.env decides.
+MODEL_CTX_qwen=""
+MODEL_CTX_inkling="524288"
 
 model_dir() { # <key> — the folder the model's files live in
     local v=""
     case "$1" in
         qwen)
             [ -f "$HFS_ROOT/config.env" ] && v=$(grep -m1 '^MODELS_DIR=' "$HFS_ROOT/config.env" | cut -d= -f2-)
-            [ -n "$v" ] || v="$(_run_sh_value 's/^DEFAULT_MODELS_DIR="\(.*\)"/\1/p' '$HOME/models/halogen-models')"
+            [ -n "$v" ] || v="$HOME/models/halogen-models"
             ;;
-        inkling)
-            v="$(_run_sh_value 's/.*-v "\([^"]*\):\/models:ro.*/\1/p' '$HOME/models/halogen-inkling')"
-            ;;
+        inkling) v="$HOME/models/halogen-inkling" ;;
     esac
-    printf '%s' "${v//\$HOME/$HOME}"
+    printf '%s' "$v"
 }
 
-model_dir_check() { # <key> — a one-line drift report, empty when all agrees
-    local key="$1" drift=""
-    case "$key" in
-        qwen)
-            grep -q "^CONTAINER_NAME=\"$MODEL_CONTAINER_qwen\"" "$HFS_ROOT/run.sh" 2>/dev/null || drift="container name"
-            ;;
-        inkling)
-            grep -q -- "--name $MODEL_CONTAINER_inkling" "$HFS_ROOT/run.sh" 2>/dev/null || drift="container name"
-            local d tail
-            d="$(model_dir "$key")"
-            tail="${d/#$HOME/\$HOME}"
-            grep -qF "$d" "$HFS_ROOT/run.sh" 2>/dev/null || grep -qF "$tail" "$HFS_ROOT/run.sh" 2>/dev/null || drift="${drift:+$drift, }folder"
-            ;;
-    esac
-    [ -n "$drift" ] && printf 'run.sh changed its %s — update the registry in lib/common.sh.' "$drift"
+is_model_key() { # <key> — true when the registry knows this model
+    local k
+    for k in "${MODEL_KEYS[@]}"; do
+        [ "$k" = "$1" ] && return 0
+    done
+    return 1
 }
 
 # HFS_GRACE — seconds a running model gets to finish its last turn on stop.

@@ -42,17 +42,14 @@ if [ -z "$TARGET" ]; then
     fi
     exec "$SCRIPT_DIR/status.sh"
 fi
-case " ${MODEL_KEYS[*]} " in
-    *" $TARGET "*) ;;
-    *)
-        list=""
-        for key in "${MODEL_KEYS[@]}"; do
-            [ -d "$(model_dir "$key")" ] && list="${list:+$list, }$key"
-        done
-        echo "Unknown model: ${TARGET}. Installed: ${list:-none}. Run ./installed.sh for details." >&2
-        exit 1
-        ;;
-esac
+if ! is_model_key "$TARGET"; then
+    list=""
+    for key in "${MODEL_KEYS[@]}"; do
+        [ -d "$(model_dir "$key")" ] && list="${list:+$list, }$key"
+    done
+    echo "Unknown model: ${TARGET}. Installed: ${list:-none}. Run ./installed.sh for details." >&2
+    exit 1
+fi
 
 declare -n label="MODEL_LABEL_$TARGET"
 declare -n container="MODEL_CONTAINER_$TARGET"
@@ -84,13 +81,8 @@ for key in "${MODEL_KEYS[@]}"; do
     unset -n other other_label
 done
 
-# run.sh starts the first registry model by default; the others name
-# themselves as its argument.
-if [ "$TARGET" = "${MODEL_KEYS[0]}" ]; then
-    setsid nohup "$SCRIPT_DIR/run.sh" </dev/null >/dev/null 2>&1 &
-else
-    setsid nohup "$SCRIPT_DIR/run.sh" "$TARGET" </dev/null >/dev/null 2>&1 &
-fi
+# run.sh takes the model name from the registry and starts it.
+setsid nohup "$SCRIPT_DIR/run.sh" "$TARGET" </dev/null >/dev/null 2>&1 &
 
 # The search service must answer before the server finishes starting: the
 # server checks the search address once at startup and remembers the answer.

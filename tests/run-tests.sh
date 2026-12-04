@@ -63,13 +63,14 @@ fi
 for key in "${MODEL_KEYS[@]}"; do
     declare -n c="MODEL_CONTAINER_$key"
     declare -n l="MODEL_LABEL_$key"
+    declare -n i="MODEL_IMAGE_$key"
     [ -n "$c" ] && ok "container for $key: $c" || bad "container for $key is empty"
     [ -n "$l" ] && ok "label for $key: $l" || bad "label for $key is empty"
     [ -n "$(model_dir "$key")" ] && ok "folder for $key resolves" || bad "folder for $key is empty"
-    drift="$(model_dir_check "$key")"
-    [ -z "$drift" ] && ok "no drift for $key" || bad "drift for $key: $drift"
-    unset -n c l
+    is_model_key "$key" && ok "$key is a known model key" || bad "$key is not recognized"
+    unset -n c l i
 done
+is_model_key nosuchmodel && bad "an invented key was accepted" || ok "an invented key is rejected"
 
 echo "== config reading"
 if [ -f "$ROOT/config.env" ]; then
@@ -80,6 +81,8 @@ else
 fi
 
 echo "== error paths (nothing is started or stopped)"
+check "run.sh rejects an unknown argument" "unknown argument" "$ROOT/run.sh" nosuchmodel
+check_rc "run.sh unknown argument exits 1" 1 "$ROOT/run.sh" nosuchmodel
 check "use.sh rejects an unknown model" "Unknown model" "$ROOT/use.sh" nosuchmodel
 check_rc "use.sh unknown exits 1" 1 "$ROOT/use.sh" nosuchmodel
 check "delete.sh without a name shows usage" "Usage:" "$ROOT/delete.sh"
@@ -167,6 +170,20 @@ check "use gives up when the model never answers" "did not answer" \
     fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/use.sh" qwen --force
 check_rc "use timeout exits 1" 1 \
     fakes env READY_TIMEOUT=2 FAKE_CURL_FAIL=1 "$REPO/use.sh" qwen --force
+
+fake_reset; fake_state "halogen-flash running rm"
+mkdir -p "$SANDBOX/home/models/halogen-inkling"
+check "run.sh starts a second registry model" "Starting Inkling" \
+    fakes env HOME="$SANDBOX/home" "$REPO/run.sh" inkling
+grep -q '^halogen-flash ' "$FAKE_PODMAN_STATE" \
+    && bad "the port was left contested" || ok "the running model leaves before the second starts"
+grep -q '^halogen-inkling running' "$FAKE_PODMAN_STATE" \
+    && ok "the second model is up" || bad "the second model never started"
+
+fake_reset
+mkdir -p "$SANDBOX/emptyhome"
+check "run.sh refuses a model without weights" "weights are not in" \
+    fakes env HOME="$SANDBOX/emptyhome" "$REPO/run.sh" inkling
 
 fake_reset; fake_state "halogen-flash running rm"
 check "use on the running model changes nothing" "already running" fakes "$REPO/use.sh" qwen
