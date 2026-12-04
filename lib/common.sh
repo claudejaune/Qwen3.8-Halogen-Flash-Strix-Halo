@@ -481,6 +481,24 @@ podman_container_running() {
     [[ " $running " == *" $1 "* ]]
 }
 
+# running_model_key — the registry key of the model whose container runs.
+# Prints nothing and returns 1 when no model runs. Every script that asks
+# "which model is up" goes through here, so none of them re-walks the
+# registry on its own.
+running_model_key() {
+    local key
+    for key in "${MODEL_KEYS[@]}"; do
+        local -n hfs_candidate="MODEL_CONTAINER_$key"
+        if podman_container_running "$hfs_candidate"; then
+            unset -n hfs_candidate
+            printf '%s' "$key"
+            return 0
+        fi
+        unset -n hfs_candidate
+    done
+    return 1
+}
+
 # normalize_image <value>
 # Turns what a user types into a full image reference. A bare tag (0.20.7,
 # latest), a :tag, or a complete reference all work.

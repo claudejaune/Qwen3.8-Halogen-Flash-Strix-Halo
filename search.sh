@@ -27,16 +27,10 @@ have podman || err "podman is needed. Run ./setup.sh to install it."
 # exit 1 when no model runs.
 model_container() {
     local key
-    for key in "${MODEL_KEYS[@]}"; do
-        declare -n candidate="MODEL_CONTAINER_$key"
-        if podman_container_running "$candidate"; then
-            printf '%s' "$candidate"
-            unset -n candidate
-            return 0
-        fi
-        unset -n candidate
-    done
-    return 1
+    key="$(running_model_key)" || return 1
+    declare -n hfs_running="MODEL_CONTAINER_$key"
+    printf '%s' "$hfs_running"
+    unset -n hfs_running
 }
 
 # server_version — the running server's version; empty when none runs.
@@ -117,10 +111,10 @@ start_service() {
 cmd_status() {
     local ver
     ver="$(server_version)"
-    if [ -n "$ver" ] && ! image_tag_ge "$ver" "$HFS_SEARCH_MIN_VERSION"; then
+    search_supported || {
         echo "Halogen Flash v$ver doesn't know about search yet. Update: ./refresh.sh --image latest"
         return 0
-    fi
+    }
     if podman_container_running "$HFS_SEARCH_CONTAINER"; then
         echo "Search service: running."
     elif podman_container_exists "$HFS_SEARCH_CONTAINER"; then
@@ -144,9 +138,7 @@ cmd_install() {
     [ -f "$SCRIPT_DIR/config.env" ] || err "No config.env here. Run ./setup.sh first."
     local ver
     ver="$(server_version)"
-    if [ -n "$ver" ] && ! image_tag_ge "$ver" "$HFS_SEARCH_MIN_VERSION"; then
-        err "Halogen Flash v$ver doesn't know about search yet. Update: ./refresh.sh --image latest, then run ./search.sh install."
-    fi
+    search_supported || err "Halogen Flash v$ver doesn't know about search yet. Update: ./refresh.sh --image latest, then run ./search.sh install."
     write_settings
     local cur new pair
     cur="$(server_setting HALOGEN_EXTRA_ENV)"
@@ -177,7 +169,7 @@ cmd_test() {
     [ -n "$port" ] || err "No config.env here. Run ./setup.sh first."
     ver="$(server_version)"
     [ -n "$ver" ] || err "Halogen Flash is not running. Run ./run.sh."
-    image_tag_ge "$ver" "$HFS_SEARCH_MIN_VERSION" || err "Halogen Flash v$ver doesn't know about search yet. Update: ./refresh.sh --image latest, then restart."
+    search_supported || err "Halogen Flash v$ver doesn't know about search yet. Update: ./refresh.sh --image latest, then restart."
     search_configured || err "Halogen Flash is not pointed at the service yet. Run ./search.sh install, then restart the server."
     podman_container_running "$HFS_SEARCH_CONTAINER" || err "The search service is stopped. Run ./search.sh start."
     model=$(curl -s -m 5 -H "Authorization: Bearer ${key:-none}" "http://127.0.0.1:${port}/v1/models" \

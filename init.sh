@@ -43,13 +43,7 @@ else
 fi
 
 server_up=0
-for key in "${MODEL_KEYS[@]}"; do
-    declare -n candidate="MODEL_CONTAINER_$key"
-    if podman_container_running "$candidate"; then
-        server_up=1
-    fi
-    unset -n candidate
-done
+running_model_key >/dev/null && server_up=1
 if [ "$server_up" -eq 1 ]; then
     echo "OK: the server answers. Details: /halogen status"
 else

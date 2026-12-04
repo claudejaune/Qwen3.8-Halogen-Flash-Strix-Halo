@@ -14,17 +14,13 @@ PORT="$(server_setting PORT)"
 
 name=""
 label=""
-for key in "${MODEL_KEYS[@]}"; do
-    declare -n candidate="MODEL_CONTAINER_$key"
-    if podman_container_running "$candidate"; then
-        name="$candidate"
-        declare -n running_label="MODEL_LABEL_$key"
-        label="$running_label"
-        unset -n running_label
-        break
-    fi
-    unset -n candidate
-done
+if key="$(running_model_key)"; then
+    declare -n running_container="MODEL_CONTAINER_$key"
+    declare -n running_label="MODEL_LABEL_$key"
+    name="$running_container"
+    label="$running_label"
+    unset -n running_container running_label
+fi
 if [ -z "$name" ]; then
     echo "Halogen Flash — not running."
     if pgrep -f "$SCRIPT_DIR/setup.sh" >/dev/null 2>&1; then
