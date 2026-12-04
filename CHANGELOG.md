@@ -44,6 +44,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Fixed
+- never answer the weights download prompt without a terminal
 - clear the shellcheck warnings the CI checker reports
 - keep changelog refreshes out of the changelog
 - stop the gate from expanding wildcards in command arguments
@@ -52,6 +53,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Maintenance
+- fetch the full history so the changelog gate sees every commit
 - run with least permissions and no stored credentials
 - name the marketplace after the account
 
