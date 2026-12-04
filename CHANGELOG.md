@@ -5,6 +5,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 ## Unreleased
 
 ### Added
+- watch the running model's log live with log.sh
 - generate the changelog with git-cliff and gate it in CI
 - generate the changelog from the commit history
 - color the status values by meaning
