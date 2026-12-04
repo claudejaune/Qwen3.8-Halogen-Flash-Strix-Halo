@@ -32,6 +32,57 @@ HF_REPO_ID="peonist-ai/halogen-qwen3.8-flash-next"
 HF_TREE_API="https://huggingface.co/api/models/$HF_REPO_ID/tree/main"
 HF_RESOLVE_URL="https://huggingface.co/$HF_REPO_ID/resolve/main"
 
+# ── Model registry ───────────────────────────────────────────────────────────
+# The models this repo runs, with their labels, container names, and folders.
+# run.sh is the source of truth: names and folders are read from it here, so
+# scripts that list, install, or delete models can never drift from what
+# actually starts. The fallbacks match the current run.sh; model_dir_check()
+# reports any drift it can see.
+HFS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+_run_sh_value() { # <sed-script> <fallback>
+    local v
+    v=$(sed -n "$1" "$HFS_ROOT/run.sh" 2>/dev/null | head -1)
+    printf '%s' "${v:-$2}"
+}
+
+MODEL_KEYS=(qwen inkling)
+MODEL_LABEL_qwen="Qwen3.8-Flash-Next"
+MODEL_LABEL_inkling="Inkling"
+MODEL_CONTAINER_qwen="$(_run_sh_value 's/^CONTAINER_NAME="\(.*\)"/\1/p' halogen-flash)"
+MODEL_CONTAINER_inkling="$(_run_sh_value 's/.*--name \([a-z-]*\).*/\1/p' halogen-inkling)"
+
+model_dir() { # <key> — the folder the model's files live in
+    local v=""
+    case "$1" in
+        qwen)
+            [ -f "$HFS_ROOT/config.env" ] && v=$(grep -m1 '^MODELS_DIR=' "$HFS_ROOT/config.env" | cut -d= -f2-)
+            [ -n "$v" ] || v="$(_run_sh_value 's/^DEFAULT_MODELS_DIR="\(.*\)"/\1/p' '$HOME/models/halogen-models')"
+            ;;
+        inkling)
+            v="$(_run_sh_value 's/.*-v "\([^"]*\):\/models:ro.*/\1/p' '$HOME/models/halogen-inkling')"
+            ;;
+    esac
+    printf '%s' "${v//\$HOME/$HOME}"
+}
+
+model_dir_check() { # <key> — a one-line drift report, empty when all agrees
+    local key="$1" drift=""
+    case "$key" in
+        qwen)
+            grep -q "^CONTAINER_NAME=\"$MODEL_CONTAINER_qwen\"" "$HFS_ROOT/run.sh" 2>/dev/null || drift="container name"
+            ;;
+        inkling)
+            grep -q -- "--name $MODEL_CONTAINER_inkling" "$HFS_ROOT/run.sh" 2>/dev/null || drift="container name"
+            local d tail
+            d="$(model_dir "$key")"
+            tail="${d/#$HOME/\$HOME}"
+            grep -qF "$d" "$HFS_ROOT/run.sh" 2>/dev/null || grep -qF "$tail" "$HFS_ROOT/run.sh" 2>/dev/null || drift="${drift:+$drift, }folder"
+            ;;
+    esac
+    [ -n "$drift" ] && printf 'run.sh changed its %s — update the registry in lib/common.sh.' "$drift"
+}
+
 # The weights the server needs, by name. Sizes and sha256s come live from
 # the tree API, so a file the creators replace under the same name is still
 # checked against what is current.

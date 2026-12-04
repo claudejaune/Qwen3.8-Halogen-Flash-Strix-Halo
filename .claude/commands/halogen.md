@@ -1,6 +1,6 @@
 ---
 description: Control the Halogen Flash server: status, start, stop, switch model, list available models
-argument-hint: [status|start|stop|qwen|inkling|models]
+argument-hint: [status|start|stop|qwen|inkling|models|installed|delete|init]
 ---
 
 A project hook normally answers this command from local scripts before it reaches you. You only see it when that hook is unavailable, so run the matching script yourself and report its output:
@@ -12,4 +12,7 @@ Act on "$ARGUMENTS":
 - `stop`: run `./stop.sh` with a 120000 ms timeout. Report its output, then tell the user to bring the server back with `/halogen start`.
 - `qwen` or `inkling`: run `./swap.sh $ARGUMENTS` with a 600000 ms timeout. The script stops the running model, starts the named one detached, and prints "Live: ..." once it answers. Report that line and remind the user to pick the matching row in /model so the session label matches the live model.
 - `models`: run `./models.sh` and list the model ids it prints.
+- `installed`: run `./installed.sh` and present its lines.
+- `delete qwen` or `delete inkling`: run `./delete.sh $ARGUMENTS` and present its lines; never add `confirm` yourself — the user types it.
+- `init`: run `./init.sh` and present its lines.
 - `help` or anything unknown: list the commands above with one line each.

@@ -20,14 +20,22 @@ case "$prompt" in
 esac
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
 
-usage="Commands: status (what runs now), start (start Qwen), qwen or inkling (switch model), stop (stop the server), models (list Peonist AI models on Hugging Face). Example: /halogen status"
+usage="Commands: status (what runs now), start (start Qwen), qwen or inkling (switch model), stop (stop the server), models (list Peonist AI models on Hugging Face), installed (models on this machine), delete qwen|inkling (remove a model, asks to confirm), init (check a new setup). Example: /halogen status"
 
 case "$cmd" in
-    ""|status) out=$("$ROOT/swap.sh" 2>&1) ;;
+    ""|status)
+        if [ ! -f "$ROOT/config.env" ]; then
+            out="Halogen Flash is not set up on this machine yet. Run /halogen init to check what is missing."
+        else
+            out=$("$ROOT/swap.sh" 2>&1)
+        fi ;;
     start|qwen) out=$("$ROOT/swap.sh" qwen 2>&1) ;;
     inkling)    out=$("$ROOT/swap.sh" inkling 2>&1) ;;
     stop)       out=$("$ROOT/stop.sh" 2>&1) ;;
     models)     out=$("$ROOT/models.sh" 2>&1) ;;
+    installed)  out=$("$ROOT/installed.sh" 2>&1) ;;
+    init)       out=$("$ROOT/init.sh" 2>&1) ;;
+    delete*)    set -- $cmd; shift; out=$("$ROOT/delete.sh" "$@" 2>&1) ;;
     help)       out="$usage" ;;
     *) out="Unknown command: $cmd
 $usage" ;;
