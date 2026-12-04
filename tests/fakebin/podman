@@ -106,6 +106,9 @@ case "$cmd" in
         fi
         echo "fakecontainerid"
         ;;
+    logs)
+        echo "fake engine line for ${*}"
+        ;;
     image)
         case "${1:-}" in
             exists) exit 0 ;;

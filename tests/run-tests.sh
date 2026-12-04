@@ -223,6 +223,26 @@ check "init wires the Claude settings" "ANTHROPIC_BASE_URL" \
 grep -q ANTHROPIC_BASE_URL "$SANDBOX/settings-init.json" \
     && ok "init wrote the Claude settings file" || bad "init left the Claude settings unwritten"
 
+echo "== live log"
+fake_reset; fake_state "halogen-flash running rm"
+check "log.sh follows the running model" "halogen-flash" fakes "$REPO/log.sh"
+check "log.sh names the model it follows" "Following" fakes "$REPO/log.sh"
+check "log.sh --all drops the tail limit" "fake engine line" fakes "$REPO/log.sh" --all
+if fakes "$REPO/log.sh" 2>&1 | grep -q -- "--tail 50"; then
+    ok "the default shows the last 50 lines first"
+else
+    bad "the default did not ask for the last 50 lines"
+fi
+if fakes "$REPO/log.sh" --all 2>&1 | grep -q -- "--tail"; then
+    bad "--all still passed a tail limit"
+else
+    ok "--all starts from the first line"
+fi
+fake_reset
+check "log.sh with no model running says so" "No model is running" fakes "$REPO/log.sh"
+check_rc "log.sh with no model exits 1" 1 fakes "$REPO/log.sh"
+check "log.sh rejects an unknown argument" "unknown argument" fakes "$REPO/log.sh" nosuch
+
 echo "== read-only reports"
 check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
 check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
