@@ -2,7 +2,7 @@
 
 All notable changes are generated from the commit history by ./changelog.sh.
 
-<!-- changelog: ed21ac2306f205403c3c47381db0220889e70dd6 -->
+<!-- changelog: 21524da1be690b6f8854d061291182b5f5cec9d8 -->
 
 ## 2026-12-04
 
@@ -28,6 +28,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - restore the project hook so /halogen answers without a model
 
 ### Changed
+- grow the changelog incrementally from its marker
 - start every registry model through one generic run.sh path
 - give the status report one coloring helper
 - color each served figure and keep decode wording plain
@@ -40,7 +41,6 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - keep the Claude hook under .claude/hooks
 - switch models with /halogen use and an installed check
 - report the Halogen Flash server state in swap.sh status
-- grow the changelog incrementally from its marker
 
 ### Documentation
 - show argument levels and grouping in the help listing
@@ -85,10 +85,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 ## 2026-10-26
 
 ### Other
-- Fold the release candidates into 1.3.0
-- Add the 1.3.0-rc.2 changelog entry
 - Pull the image without asking twice
-- Add the 1.3.0-rc.1 changelog entry
 - Say "No changes" when a refresh changed nothing
 - Flag a downgrade and say "Not deleted" on a decline
 - Trim the older-versions prompt and confirm a decline
@@ -156,7 +153,6 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - list kernel params last; changelog 1.1.0-rc.2
 
 ### Other
-- changelog: 1.1.0-rc.4
 - setup.sh: drop the checkpoint sha256 checks; clarify the kernel-param prompt
 - README: bullet the setup questions and note the kernel-param prompt
 - lib/common.sh: report weights sizes in GiB
@@ -190,7 +186,6 @@ All notable changes are generated from the commit history by ./changelog.sh.
 - README: fix the Ubuntu 24.04 list item
 - README: note the kernel 7.0 install for Ubuntu 24.04
 - Pin engine 0.13.5; refresh.sh upgrades to it
-- Add CHANGELOG.md
 - cleaned up README.md
 - Added coding agents usage instructions to README
 - setup.sh: trim the vision, concurrency, and weights prompts

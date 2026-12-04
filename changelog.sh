@@ -74,6 +74,10 @@ parse(existing)
 log_args = ["log", "--no-merges", "--date=short", "--pretty=%ad%x1f%s"]
 if rng:
     log_args.append(rng)
+# Commits that change nothing but the changelog are not changes to report,
+# and leaving them out is what keeps a refresh stable: the refresh commit
+# never asks the next refresh to describe it.
+log_args += ["--", ".", ":(exclude)CHANGELOG.md"]
 log = git(*log_args)
 added = 0
 for line in log.stdout.splitlines():
