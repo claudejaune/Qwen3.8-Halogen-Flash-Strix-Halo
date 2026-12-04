@@ -24,7 +24,7 @@ if key="$(running_model_key)"; then
     unset -n running_container running_label
 fi
 if [ -z "$name" ]; then
-    echo "Halogen Flash — not running."
+    echo "Halogen Flash — ${C_YELLOW}not running${C_OFF}."
     if pgrep -f "$SCRIPT_DIR/setup.sh" >/dev/null 2>&1; then
         got="$(du -sh "$(model_dir "${MODEL_KEYS[0]}")" 2>/dev/null | cut -f1 || true)"
         echo "Setup is downloading now${got:+, $got on disk so far}. Watch again in a while."
@@ -41,20 +41,22 @@ fi
 status=$(podman ps --format '{{.Status}}' --filter "name=^${name}$")
 version=$(podman inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HALOGEN_IMAGE_VERSION=//p')
 echo "${C_BOLD}Halogen Flash${C_OFF} — $label ($status)"
-printf '  %-12s%s\n' Version "${version:+$version · }port $PORT"
+printf '  %-12s%s\n' Version "${C_BOLD}${version:+$version · }port $PORT${C_OFF}"
 # The server itself answers /health and /metrics: context, vision, slots,
 # speed, token totals, KV cache. Everything here is read, never changed;
 # a server that does not answer simply adds no lines.
-HFS_PORT="$PORT" HFS_KEY="${API_KEY:-}" python3 - <<'PYEOF' || true
+HFS_PORT="$PORT" HFS_KEY="${API_KEY:-}" HFS_C_BOLD="$C_BOLD" HFS_C_GREEN="$C_GREEN" \
+HFS_C_YELLOW="$C_YELLOW" HFS_C_RED="$C_RED" HFS_C_OFF="$C_OFF" python3 - <<'PYEOF' || true
 import json, os, re, urllib.request
 port, key = os.environ["HFS_PORT"], os.environ["HFS_KEY"]
+B, G, Y, R, OFF = (os.environ[f"HFS_C_{n}"] for n in ("BOLD", "GREEN", "YELLOW", "RED", "OFF"))
 def get(path):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}",
                                  headers={"Authorization": f"Bearer {key}"})
     with urllib.request.urlopen(req, timeout=5) as r:
         return r.read().decode()
-def line(label, text):
-    print(f"  {label:<12}{text}")
+def line(label, text, color=""):
+    print(f"  {label:<12}{color}{text}{OFF if color else ''}")
 try:
     h = json.loads(get("/health"))
 except Exception:
@@ -68,24 +70,26 @@ vision = (h.get("vision") or {}).get("enabled")
 ctx = h.get("context")
 if ctx:
     line("Context", f"{ctx:,} tokens"
-         + (f' · vision {"on" if vision else "off"}' if vision is not None else ""))
+         + (f' · vision {"on" if vision else "off"}' if vision is not None else ""), B)
 slots, inflight, queued = h.get("slots"), h.get("in_flight", 0), h.get("queued", 0)
 if slots:
-    line("Chats", f"{inflight} of {slots} in use" + (f" · {queued} waiting" if queued else ""))
+    line("Chats", f"{inflight} of {slots} in use" + (f" · {queued} waiting" if queued else ""),
+         Y if inflight or queued else G)
 gt, gs = m.get("llamacpp:tokens_predicted_total"), m.get("llamacpp:tokens_predicted_seconds_total")
 if gt and gs and float(gs) > 0:
-    line("Decode", f"{float(gt) / float(gs):.1f} tok/s average since start")
+    line("Decode", f"{float(gt) / float(gs):.1f} tok/s average since start", G)
 pt, ps = m.get("llamacpp:prompt_tokens_total"), m.get("llamacpp:prompt_seconds_total")
 if pt and gt and ps and float(ps) > 0:
     line("Served", f"{int(float(pt)):,} prompt at {float(pt) / float(ps):,.0f} tok/s"
-         f" · {int(float(gt)):,} generated")
+         f" · {int(float(gt)):,} generated", G)
 kv, pool, used = h.get("kv_cache"), h.get("kv_pool_positions"), m.get("llamacpp:kv_cache_tokens")
 if kv and pool:
     if used:
-        line("KV cache", f"{kv} · {int(float(used)):,} of {pool:,} positions"
-             f" ({int(float(used)) * 100 // pool}%)")
+        pct = int(float(used)) * 100 // pool
+        line("KV cache", f"{kv} · {int(float(used)):,} of {pool:,} positions ({pct}%)",
+             G if pct < 70 else (Y if pct < 90 else R))
     else:
-        line("KV cache", f"{kv} · pool {pool:,} positions")
+        line("KV cache", f"{kv} · pool {pool:,} positions", G)
 PYEOF
 fresh="$(weights_fresh 2>/dev/null)" || true
 case "$fresh" in
