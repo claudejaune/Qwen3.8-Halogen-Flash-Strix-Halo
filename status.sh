@@ -46,10 +46,12 @@ printf '  %-12s%s\n' Version "${C_BOLD}${version:+$version · }port $PORT${C_OFF
 # speed, token totals, KV cache. Everything here is read, never changed;
 # a server that does not answer simply adds no lines.
 HFS_PORT="$PORT" HFS_KEY="${API_KEY:-}" HFS_C_BOLD="$C_BOLD" HFS_C_GREEN="$C_GREEN" \
-HFS_C_YELLOW="$C_YELLOW" HFS_C_RED="$C_RED" HFS_C_OFF="$C_OFF" python3 - <<'PYEOF' || true
+HFS_C_YELLOW="$C_YELLOW" HFS_C_RED="$C_RED" HFS_C_CYAN="$C_CYAN" HFS_C_MAGENTA="$C_MAGENTA" \
+HFS_C_OFF="$C_OFF" python3 - <<'PYEOF' || true
 import json, os, re, urllib.request
 port, key = os.environ["HFS_PORT"], os.environ["HFS_KEY"]
-B, G, Y, R, OFF = (os.environ[f"HFS_C_{n}"] for n in ("BOLD", "GREEN", "YELLOW", "RED", "OFF"))
+B, G, Y, R, CY, M, OFF = (os.environ[f"HFS_C_{n}"]
+                          for n in ("BOLD", "GREEN", "YELLOW", "RED", "CYAN", "MAGENTA", "OFF"))
 def get(path):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}",
                                  headers={"Authorization": f"Bearer {key}"})
@@ -77,11 +79,12 @@ if slots:
          Y if inflight or queued else G)
 gt, gs = m.get("llamacpp:tokens_predicted_total"), m.get("llamacpp:tokens_predicted_seconds_total")
 if gt and gs and float(gs) > 0:
-    line("Decode", f"{float(gt) / float(gs):.1f} tok/s average since start", G)
+    line("Decode", f"{G}{float(gt) / float(gs):.1f}{OFF} tok/s average since start")
 pt, ps = m.get("llamacpp:prompt_tokens_total"), m.get("llamacpp:prompt_seconds_total")
 if pt and gt and ps and float(ps) > 0:
-    line("Served", f"{int(float(pt)):,} prompt at {float(pt) / float(ps):,.0f} tok/s"
-         f" · {int(float(gt)):,} generated", G)
+    line("Served", f"{CY}{int(float(pt)):,}{OFF} prompt at"
+         f" {G}{float(pt) / float(ps):,.0f}{OFF} tok/s"
+         f" · {M}{int(float(gt)):,}{OFF} generated")
 kv, pool, used = h.get("kv_cache"), h.get("kv_pool_positions"), m.get("llamacpp:kv_cache_tokens")
 if kv and pool:
     if used:
