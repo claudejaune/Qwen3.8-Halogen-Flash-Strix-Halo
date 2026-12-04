@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # use.sh — Switch the running model to an installed one.
 #
-# Usage: ./use.sh [qwen|inkling]
+# Usage: ./use.sh <model>
 # Only models already installed can be used; ./installed.sh lists them.
 # The switch waits until the new model answers before the script ends.
 set -euo pipefail

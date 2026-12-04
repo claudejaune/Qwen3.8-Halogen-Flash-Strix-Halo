@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# stop.sh — Stop the running halogen-flash container.
+# stop.sh — Stop the running Halogen Flash model.
 #
 # Plain podman stop with a grace period: the engine finishes writing the last
 # turn's KV rows to the disk tier on SIGTERM (usually well under a second;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # swap.sh — Switch the running model in the background and wait until it answers.
 #
-# Usage: ./swap.sh [qwen|inkling]
+# Usage: ./swap.sh <model>
 #   no argument  show which model is running now, without switching
 # Unlike ./switch.sh, this starts the model detached: no terminal stays open,
 # and the script exits once the model answers. Use stop.sh to stop it.

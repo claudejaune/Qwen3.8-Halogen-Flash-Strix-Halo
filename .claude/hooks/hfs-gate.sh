@@ -13,7 +13,6 @@ set -uo pipefail
 ROOT="${HALOGEN_REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 # shellcheck source=../../lib/common.sh
 . "$ROOT/lib/common.sh"
-model_list="$(IFS='|'; printf '%s' "${MODEL_KEYS[*]}")"
 first_model="${MODEL_KEYS[0]}"
 
 input=$(cat)

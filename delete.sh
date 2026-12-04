@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # delete.sh — Delete a downloaded model from this machine.
 #
-# Usage: ./delete.sh [qwen|inkling] [confirm]
+# Usage: ./delete.sh <model> [confirm]
 # The first run says what would be deleted and how much; nothing is deleted
 # until you run it again with confirm. The model running now can't be deleted.
 set -euo pipefail
