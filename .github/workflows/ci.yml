@@ -1,0 +1,37 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install tools
+        env:
+          GC_SHA512: 26d1f7c8ea2400f2ccb0b2e7f321635f600b583bf4cd1f7afaa5e8c24068ad1088a2504e0a4d9f4333d4bb20a80329327d9462634343ee3af91e1a7fbdc6f18a
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          curl -fsSL -o gc.tar.gz \
+            https://github.com/orhun/git-cliff/releases/download/v2.14.2/git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz
+          echo "$GC_SHA512  gc.tar.gz" | sha512sum -c -
+          tar xzf gc.tar.gz
+          sudo install git-cliff-2.14.2/git-cliff /usr/local/bin/
+          rm -rf gc.tar.gz git-cliff-2.14.2
+
+      - name: Shellcheck
+        run: shellcheck -S warning *.sh lib/*.sh .claude/hooks/*.sh
+
+      - name: Test suite
+        run: ./tests/run-tests.sh
+
+      - name: Changelog matches the history
+        run: |
+          ./changelog.sh
+          git diff --exit-code CHANGELOG.md \
+            || (echo "CHANGELOG.md is stale — run ./changelog.sh and commit."; exit 1)

@@ -229,20 +229,34 @@ check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
 check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
 echo "== changelog generator (its own throwaway history)"
-CL="$SANDBOX/cl"
-mkdir -p "$CL"
-cp "$ROOT/changelog.sh" "$CL/"
-git -C "$CL" init -q
-git -C "$CL" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "feat: first thing"
-check "changelog.sh compiles a fresh history" "first thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
-git -C "$CL" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "fix: second thing"
-check "changelog.sh adds only the new commit" "second thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
-grep -q "first thing" "$CL/CHANGELOG.md" \
-    && ok "the earlier entry survives the update" || bad "the earlier entry was lost"
-cp "$CL/CHANGELOG.md" "$CL/before"
-check "a second run does nothing new" "up to date" bash -c "cd '$CL' && ./changelog.sh"
-cmp -s "$CL/before" "$CL/CHANGELOG.md" \
-    && ok "the unchanged run leaves the file alone" || bad "the file moved without new commits"
+command -v git-cliff >/dev/null || { ok "git-cliff not installed here, skipping"; }
+if command -v git-cliff >/dev/null; then
+    CL="$SANDBOX/cl"
+    mkdir -p "$CL"
+    cp "$ROOT/changelog.sh" "$ROOT/cliff.toml" "$CL/"
+    chmod +x "$CL/changelog.sh"
+    git -C "$CL" init -q
+    echo one > "$CL/a.txt"
+    git -C "$CL" add a.txt
+    git -C "$CL" -c user.email=t@t -c user.name=t commit -q -m "feat: first thing"
+    check "changelog.sh compiles a fresh history" "first thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
+    echo two > "$CL/b.txt"
+    git -C "$CL" add b.txt
+    git -C "$CL" -c user.email=t@t -c user.name=t commit -q -m "fix: second thing"
+    check "changelog.sh lists the new commit" "second thing" bash -c "cd '$CL' && ./changelog.sh && cat CHANGELOG.md"
+    grep -q "first thing" "$CL/CHANGELOG.md" \
+        && ok "the earlier entry survives the update" || bad "the earlier entry was lost"
+    cp "$CL/CHANGELOG.md" "$CL/before"
+    bash -c "cd '$CL' && ./changelog.sh" >/dev/null
+    cmp -s "$CL/before" "$CL/CHANGELOG.md" \
+        && ok "a rebuild without new commits is identical" || bad "the rebuild was not deterministic"
+    echo three > "$CL/CHANGELOG.md"
+    git -C "$CL" add CHANGELOG.md
+    git -C "$CL" -c user.email=t@t -c user.name=t commit -q -m "docs: refresh the changelog"
+    bash -c "cd '$CL' && ./changelog.sh" >/dev/null
+    cmp -s "$CL/before" "$CL/CHANGELOG.md" \
+        && ok "a changelog-only commit stays out of the changelog" || bad "the refresh listed itself"
+fi
 
 echo "== weights freshness (fake Hugging Face listing)"
 WF="$SANDBOX/wf"

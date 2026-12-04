@@ -1,0 +1,43 @@
+# git-cliff configuration — CHANGELOG.md is generated from conventional commits.
+# Regenerate with ./changelog.sh; CI checks the file matches the history.
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes are generated from the commit history by ./changelog.sh.
+
+"""
+body = """
+{% if version %}\
+## {{ version | trim_start_matches(pat="v") }} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}\
+- {{ commit.message }}
+{% endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+filter_commits = false
+commit_preprocessors = [
+    # Commit subjects may carry an issue reference: "#123 fix: x" -> "fix: x".
+    { pattern = '^#\d+ ', replace = "" },
+]
+commit_parsers = [
+    { message = "^feat", group = "Added" },
+    { message = "^fix", group = "Fixed" },
+    { message = "^(refactor|perf)", group = "Changed" },
+    { message = "^docs", group = "Documentation" },
+    { message = "^test", group = "Tests" },
+    { message = "^(ci|chore)", group = "Maintenance" },
+    { message = ".*", group = "Other" },
+]
+sort_commits = "newest"
