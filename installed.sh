@@ -3,26 +3,28 @@
 #
 # Labels, folders, and container names come from the model registry in
 # lib/common.sh, which reads them from run.sh and config.env. A drift the
-# registry can see is reported under the model's line.
+# registry can see is reported under the model's line. The layout matches
+# status.sh: a label column and one readable line per model.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 . "$SCRIPT_DIR/lib/common.sh"
 
-echo "Installed models:"
+echo "Halogen Flash — models on this machine:"
 for key in "${MODEL_KEYS[@]}"; do
     declare -n label="MODEL_LABEL_$key"
     declare -n container="MODEL_CONTAINER_$key"
     dir="$(model_dir "$key")"
-    live=""
-    if podman_container_running "$container"; then live=" — running now"; fi
+    shown="${dir/#$HOME/~}"
     if [ -d "$dir" ]; then
-        echo "$label: installed in $dir ($(du -sh "$dir" 2>/dev/null | cut -f1))$live"
+        state="installed · $(du -sh "$dir" 2>/dev/null | cut -f1)"
+        podman_container_running "$container" && state="$state · running now"
     else
-        echo "$label: not installed ($dir)"
+        state="not installed · $shown"
     fi
+    printf '  %-20s%s\n' "$label" "$state"
     drift="$(model_dir_check "$key" || true)"
-    [ -n "$drift" ] && echo "  Warning: $drift"
+    [ -n "$drift" ] && echo "    Warning: $drift"
     unset -n label container
 done

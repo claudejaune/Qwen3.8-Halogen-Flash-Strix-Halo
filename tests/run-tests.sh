@@ -207,7 +207,7 @@ grep -q ANTHROPIC_BASE_URL "$SANDBOX/settings-init.json" \
 
 echo "== read-only reports"
 check "status.sh reports the server" "Halogen Flash" "$ROOT/status.sh"
-check "installed.sh lists models" "Installed models:" "$ROOT/installed.sh"
+check "installed.sh lists models" "models on this machine" "$ROOT/installed.sh"
 check "init.sh runs the setup check" "setup check" env CLAUDE_SETTINGS="$SANDBOX/settings-check.json" "$ROOT/init.sh"
 
 if [ "${1:-}" = "--online" ]; then
