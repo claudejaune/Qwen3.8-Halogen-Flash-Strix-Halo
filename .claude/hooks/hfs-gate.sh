@@ -11,6 +11,10 @@ set -uo pipefail
 # When installed as a plugin, the scripts run from the plugin's own copy;
 # HALOGEN_REPO_DIR (written by ./claude-config.sh) points at the real repo.
 ROOT="${HALOGEN_REPO_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+if [ ! -f "$ROOT/lib/common.sh" ]; then
+    printf '%s' "The recorded Halogen Flash folder is missing: $ROOT. Run /halogen init from the repo folder." | python3 -c 'import json,sys; msg=sys.stdin.read().strip() or "(no output)"; print(json.dumps({"decision":"block","reason":msg,"suppressOriginalPrompt":True}))'
+    exit 0
+fi
 # shellcheck source=../../lib/common.sh
 . "$ROOT/lib/common.sh"
 first_model="${MODEL_KEYS[0]}"

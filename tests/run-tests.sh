@@ -80,6 +80,14 @@ else
     [ -z "$(server_setting PORT)" ] && ok "no config.env means no port (no guessing)" || bad "port invented without config.env"
 fi
 
+echo "== machine-level config fallback"
+FALLBACK_HOME="$SANDBOX/fbhome"
+mkdir -p "$FALLBACK_HOME/.config/halogen-flash" "$SANDBOX/nocfg/lib"
+cp "$ROOT/lib/common.sh" "$SANDBOX/nocfg/lib/"
+printf 'PORT=7777\n' > "$FALLBACK_HOME/.config/halogen-flash/config.env"
+fb_port=$(HOME="$FALLBACK_HOME" bash -c ". '$SANDBOX/nocfg/lib/common.sh'; server_setting PORT")
+[ "$fb_port" = "7777" ] && ok "server_setting falls back to the machine config" || bad "fallback port wrong: $fb_port"
+
 echo "== error paths (nothing is started or stopped)"
 check "run.sh rejects an unknown argument" "unknown argument" "$ROOT/run.sh" nosuchmodel
 check_rc "run.sh unknown argument exits 1" 1 "$ROOT/run.sh" nosuchmodel
@@ -93,7 +101,10 @@ echo "== gate (answers without a model)"
 gate_out=$(printf '{"prompt":"hello there"}' | "$ROOT/.claude/hooks/hfs-gate.sh")
 [ -z "$gate_out" ] && ok "an ordinary prompt passes through" || bad "ordinary prompt was blocked: $gate_out"
 check "gate help lists the commands" "Commands:" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
-check "gate help names every model key" "${MODEL_KEYS[0]}" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+help_gate_out=$(bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+for key in "${MODEL_KEYS[@]}"; do
+    printf '%s' "$help_gate_out" | grep -q "$key" && ok "gate help names the model key $key" || bad "gate help omits $key"
+done
 check "gate help offers restart" "/halogen restart" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "gate help shows argument levels" "[confirm]" bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 
@@ -116,7 +127,11 @@ space_out=$(bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/ho
 hfs_out=$(printf '{"prompt":"hfs help"}' | "$ROOT/.claude/hooks/hfs-gate.sh")
 [ -z "$hfs_out" ] && ok "hfs is no longer intercepted" || bad "hfs still intercepted a prompt"
 check "the doubled legacy form is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen:halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
-check "a trailing space does not break a command" "in use" bash -c "printf '{\"prompt\":\"/halogen status \"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+ts_spaced=$(bash -c "printf '{\"prompt\":\"/halogen help \"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+ts_plain=$(bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+[ "$ts_spaced" = "$ts_plain" ] && ok "a trailing space does not break a command" || bad "a trailing space changed the answer"
+stale_out=$(HALOGEN_REPO_DIR="$SANDBOX/does-not-exist" bash -c "printf '{\"prompt\":\"/halogen status\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+printf '%s' "$stale_out" | grep -qF "folder is missing" && ok "a stale repo pointer is reported, not crashed on" || { bad "stale repo pointer crashed silently"; printf '%s\n' "$stale_out" | sed 's/^/       | /'; }
 check "a word starting like use is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen used\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "a word starting like delete is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen deleteX qwen\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 

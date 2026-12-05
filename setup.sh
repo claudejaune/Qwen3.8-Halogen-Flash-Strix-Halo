@@ -912,6 +912,14 @@ if [[ "$HALOGEN_VISION_TOWER" == "1" ]]; then
     echo "HALOGEN_VISION_TOWER=1" >> "$CONFIG_FILE"
 fi
 
+# A plugin cache copy is throwaway: mirror the settings to the machine
+# folder so a plugin update cannot lose them.
+if [[ "$SCRIPT_DIR" == "$HOME/.claude/plugins/cache/"* ]]; then
+    mkdir -p "$HOME/.config/halogen-flash"
+    cp -f "$CONFIG_FILE" "$HOME/.config/halogen-flash/config.env"
+    chmod 600 "$HOME/.config/halogen-flash/config.env"
+fi
+
 # Integrity: the sha256 the HF repo currently lists. refresh.sh compares it
 # against the repo again later — a difference means the checkpoint changed
 # upstream (or your file is damaged). Unset when the API was unreachable.

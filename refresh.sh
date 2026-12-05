@@ -282,7 +282,7 @@ else
         # it stands for before judging.
         RECOMMENDED_IMAGE="$(resolve_moving_tag "$HALOGEN_RECOMMENDED_IMAGE")"
         if [[ ! "${RECOMMENDED_IMAGE##*:}" =~ ^[0-9] ]]; then
-            ok "The recommended release cannot be resolved offline; config.env keeps $(version_label "$HALOGEN_IMAGE")."
+            ok "The recommended release cannot be resolved right now; config.env keeps $(version_label "$HALOGEN_IMAGE")."
         elif [[ "$HALOGEN_IMAGE" == "$RECOMMENDED_IMAGE" ]]; then
             ok "config.env is on the recommended version: $(version_label "$HALOGEN_IMAGE")."
         elif image_tag_ge "$HALOGEN_IMAGE" "${RECOMMENDED_IMAGE##*:}"; then

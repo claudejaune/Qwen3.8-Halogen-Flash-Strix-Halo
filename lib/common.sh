@@ -39,6 +39,11 @@ HF_RESOLVE_URL="https://huggingface.co/$HF_REPO_ID/resolve/main"
 # switch, or delete models read the same ones, so nothing can drift.
 HFS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# HFS_CONFIG_FALLBACK — the machine-level copy of config.env. A plugin cache
+# copy is throwaway, so setup also writes its settings here, and any script
+# whose own folder has no config.env reads this one instead of guessing.
+HFS_CONFIG_FALLBACK="$HOME/.config/halogen-flash/config.env"
+
 MODEL_KEYS=(qwen inkling)
 MODEL_LABEL_qwen="Qwen3.8-Flash-Next"
 MODEL_LABEL_inkling="Inkling"
@@ -57,7 +62,9 @@ model_dir() { # <key> — the folder the model's files live in
     local v=""
     case "$1" in
         qwen)
-            [ -f "$HFS_ROOT/config.env" ] && v=$(grep -m1 '^MODELS_DIR=' "$HFS_ROOT/config.env" | cut -d= -f2-)
+            local src="$HFS_ROOT/config.env"
+            [ -f "$src" ] || src="$HFS_CONFIG_FALLBACK"
+            [ -f "$src" ] && v=$(grep -m1 '^MODELS_DIR=' "$src" | cut -d= -f2-)
             [ -n "$v" ] || v="$HOME/models/halogen-models"
             ;;
         inkling) v="$HOME/models/halogen-inkling" ;;
@@ -82,9 +89,10 @@ HFS_GRACE=60
 # config.env and no default, the answer is empty and the caller says the
 # server is not set up.
 server_setting() {
-    local v=""
-    if [ -f "$HFS_ROOT/config.env" ]; then
-        v=$(grep -m1 "^$1=" "$HFS_ROOT/config.env" | cut -d= -f2- || true)
+    local v="" src="$HFS_ROOT/config.env"
+    [ -f "$src" ] || src="$HFS_CONFIG_FALLBACK"
+    if [ -f "$src" ]; then
+        v=$(grep -m1 "^$1=" "$src" | cut -d= -f2- || true)
     fi
     printf '%s' "${v:-${2:-}}"
 }
