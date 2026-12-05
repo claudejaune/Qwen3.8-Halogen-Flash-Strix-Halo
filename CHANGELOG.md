@@ -46,6 +46,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Fixed
+- survive a stale repo pointer and keep cache-copy settings
 - gate edge cases, refresh version compare, and doc claims
 - align help, docs, and restart wording with real behavior
 - setup check tells the truth about downloads and cache copies
