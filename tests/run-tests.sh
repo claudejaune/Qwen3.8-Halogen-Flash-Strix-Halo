@@ -223,6 +223,43 @@ check "init wires the Claude settings" "ANTHROPIC_BASE_URL" \
 grep -q ANTHROPIC_BASE_URL "$SANDBOX/settings-init.json" \
     && ok "init wrote the Claude settings file" || bad "init left the Claude settings unwritten"
 
+echo "== init with no config.env"
+NOCONF="$SANDBOX/noconf"
+mkdir -p "$NOCONF"
+cp -r "$ROOT"/*.sh "$ROOT/lib" "$ROOT/.claude" "$ROOT/.claude-plugin" "$NOCONF/"
+printf '#!/usr/bin/env bash\necho fake setup\n' > "$NOCONF/setup.sh"
+chmod +x "$NOCONF/setup.sh"
+fake_reset
+mkdir -p "$SANDBOX/home/models/halogen-models"
+noconf_out=$(fakes env HOME="$SANDBOX/home" CLAUDE_SETTINGS="$SANDBOX/settings-noconf.json" "$NOCONF/init.sh" 2>&1)
+if printf '%s' "$noconf_out" | grep -qF "No config.env yet"; then
+    ok "init names the missing config.env"
+else
+    bad "init did not report the missing config.env"
+    printf '%s\n' "$noconf_out" | sed 's/^/       | /'
+fi
+if printf '%s' "$noconf_out" | grep -qF "110 GiB"; then
+    bad "init promised a download although the model is installed"
+else
+    ok "init promises no download when the model is installed"
+fi
+fake_reset
+check "init with no model announces the download" "110 GiB" \
+    fakes env HOME="$SANDBOX/emptyhome" CLAUDE_SETTINGS="$SANDBOX/settings-noconf2.json" "$NOCONF/init.sh"
+
+echo "== claude-config from a plugin cache copy"
+CCOPY="$SANDBOX/cachehome/.claude/plugins/cache/ra/halogen/abc123"
+mkdir -p "$CCOPY"
+cp -r "$ROOT"/*.sh "$ROOT/lib" "$ROOT/.claude" "$ROOT/.claude-plugin" "$ROOT/config.env" "$CCOPY/"
+fake_reset; fake_state "halogen-flash running"
+check "claude-config from a cache copy still wires the server" "ANTHROPIC_BASE_URL" \
+    fakes env HOME="$SANDBOX/cachehome" CLAUDE_SETTINGS="$SANDBOX/settings-cache.json" "$CCOPY/claude-config.sh"
+if grep -q HALOGEN_REPO_DIR "$SANDBOX/settings-cache.json"; then
+    bad "a cache copy recorded itself as the repo"
+else
+    ok "a cache copy does not record itself as the repo"
+fi
+
 echo "== live log"
 fake_reset; fake_state "halogen-flash running rm"
 check "log.sh follows the running model" "halogen-flash" fakes "$REPO/log.sh"

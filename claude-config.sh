@@ -37,7 +37,16 @@ fi
 
 BASE_URL="http://127.0.0.1:${PORT}"
 
-python3 - "$SETTINGS" "$BASE_URL" "$API_KEY" "$MODEL" "$SCRIPT_DIR" <<'PY'
+# A plugin cache copy is a throwaway checkout, not the repo: recording it
+# would point every later run at that copy and its private config.env.
+# Only the real repo records itself; a cache copy still updates the address,
+# the key, and the model names.
+REPO_RECORD="$SCRIPT_DIR"
+case "$SCRIPT_DIR" in
+    "$HOME/.claude/plugins/cache/"*) REPO_RECORD="" ;;
+esac
+
+python3 - "$SETTINGS" "$BASE_URL" "$API_KEY" "$MODEL" "$REPO_RECORD" <<'PY'
 import json, os, shutil, sys
 
 path, base_url, key, model, repo = sys.argv[1:6]
@@ -47,8 +56,9 @@ new_env = {
     "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
     "ANTHROPIC_DEFAULT_OPUS_MODEL": model,
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": model,
-    "HALOGEN_REPO_DIR": repo,
 }
+if repo:
+    new_env["HALOGEN_REPO_DIR"] = repo
 
 try:
     with open(path) as f:
