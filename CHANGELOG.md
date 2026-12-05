@@ -45,6 +45,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Fixed
+- align help, docs, and restart wording with real behavior
 - setup check tells the truth about downloads and cache copies
 - never answer the weights download prompt without a terminal
 - clear the shellcheck warnings the CI checker reports
