@@ -24,6 +24,7 @@ All notable changes are generated from the commit history by ./changelog.sh.
 
 
 ### Changed
+- drop the hfs shortcut and the doubled command form
 - grow the changelog incrementally from its marker
 - start every registry model through one generic run.sh path
 - give the status report one coloring helper
