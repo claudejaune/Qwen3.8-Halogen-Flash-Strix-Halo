@@ -92,7 +92,7 @@ To use the commands from any folder, install the integration as a plugin from yo
 /plugin install halogen@ra
 ```
 
-Then the commands are `/halogen:status`, `/halogen:start`, `/halogen:stop`, `/halogen:use qwen`, `/halogen:models`, `/halogen:installed`, `/halogen:delete`, `/halogen:init`, and `/halogen:help` — or just type `hfs` from any folder (`hfs status`, `hfs use inkling`, `hfs stop`).
+Then the commands are `/halogen:status`, `/halogen:start`, `/halogen:stop`, `/halogen:use qwen`, `/halogen:models`, `/halogen:installed`, `/halogen:delete`, `/halogen:init`, and `/halogen:help`.
 
 No clone needed: on a machine without Halogen Flash, `/halogen` says so, `/halogen init` starts the setup and the download of Qwen3.8-Flash-Next in the background, `/halogen status` shows the progress, and `/halogen start` starts the server once it is done.
 

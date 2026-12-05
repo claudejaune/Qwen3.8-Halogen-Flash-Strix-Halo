@@ -48,6 +48,5 @@ for order, _, cmd, desc in rows:
     print(f"  {cmd.ljust(width)}{desc}")
 print()
 print(f"  <model> is one of: {' '.join(models)}")
-print("  Short form: hfs <command> works the same way")
 print(f"Example: /halogen use {os.environ['HFS_EXAMPLE_MODEL']}")
 PY

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hfs-gate.sh — Answer "/halogen" and "hfs" commands before the model sees them.
+# hfs-gate.sh — Answer "/halogen" commands before the model sees them.
 #
 # Registered as a UserPromptSubmit hook in .claude/settings.json. Claude Code
 # sends the submitted prompt to this script as JSON. A matching prompt runs the
@@ -19,9 +19,7 @@ input=$(cat)
 prompt=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("prompt",""))' 2>/dev/null)
 prompt="${prompt#"${prompt%%[![:space:]]*}"}"
 case "$prompt" in
-    hfs|hfs[[:space:]]*)         cmd="${prompt#hfs}" ;;
     /halogen|/halogen[[:space:]]*) cmd="${prompt#/halogen}" ;;
-    /halogen:halogen|/halogen:halogen[[:space:]]*) cmd="${prompt#/halogen:halogen}" ;;
     /halogen:*)                  cmd="${prompt#/halogen:}" ;;
     *) exit 0 ;;
 esac

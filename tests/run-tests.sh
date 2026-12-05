@@ -109,9 +109,13 @@ check "help shows aliases" "(reload)" "$ROOT/help.sh"
 check "help shows argument hints" "[confirm]" "$ROOT/help.sh"
 check "gate rejects an unknown command" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen nosuch\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "gate passes a wildcard as a plain name" "Unknown model" bash -c "printf '{\"prompt\":\"/halogen use *\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
-check "the hfs shortcut works" "Commands:" bash -c "printf '{\"prompt\":\"hfs help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 check "the namespaced status form works" "Halogen Flash" bash -c "printf '{\"prompt\":\"/halogen:status\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
-check "the doubled legacy form still answers" "Commands:" bash -c "printf '{\"prompt\":\"/halogen:halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+colon_out=$(bash -c "printf '{\"prompt\":\"/halogen:help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+space_out=$(bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'")
+[ "$colon_out" = "$space_out" ] && ok "colon and space forms answer identically" || bad "colon and space forms differ"
+hfs_out=$(printf '{"prompt":"hfs help"}' | "$ROOT/.claude/hooks/hfs-gate.sh")
+[ -z "$hfs_out" ] && ok "hfs is no longer intercepted" || bad "hfs still intercepted a prompt"
+check "the doubled legacy form is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen:halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 
 echo "== search service"
 [ -n "$HFS_SEARCH_CONTAINER" ] && ok "search service has a name" || bad "search service name is empty"
