@@ -18,6 +18,7 @@ first_model="${MODEL_KEYS[0]}"
 input=$(cat)
 prompt=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("prompt",""))' 2>/dev/null)
 prompt="${prompt#"${prompt%%[![:space:]]*}"}"
+prompt="${prompt%"${prompt##*[![:space:]]}"}"
 case "$prompt" in
     /halogen|/halogen[[:space:]]*) cmd="${prompt#/halogen}" ;;
     /halogen:*)                  cmd="${prompt#/halogen:}" ;;
@@ -37,7 +38,8 @@ case "$cmd" in
             out=$("$ROOT/status.sh" 2>&1)
         fi ;;
     start|run)  out=$("$ROOT/use.sh" "$first_model" 2>&1) ;;
-    use*)       set -- $cmd; shift; out=$("$ROOT/use.sh" "$@" 2>&1) ;;
+    use|use[[:space:]]*)
+                set -- $cmd; shift; out=$("$ROOT/use.sh" "$@" 2>&1) ;;
     stop)       out=$("$ROOT/stop.sh" 2>&1) ;;
     restart|reload)
         cur="$(running_model_key)" || cur="$first_model"
@@ -51,7 +53,8 @@ case "$cmd" in
     models)     out=$("$ROOT/models.sh" 2>&1) ;;
     installed)  out=$("$ROOT/installed.sh" 2>&1) ;;
     init)       out=$("$ROOT/init.sh" 2>&1) ;;
-    delete*)    set -- $cmd; shift; out=$("$ROOT/delete.sh" "$@" 2>&1) ;;
+    delete|delete[[:space:]]*)
+                set -- $cmd; shift; out=$("$ROOT/delete.sh" "$@" 2>&1) ;;
     help)       out=$("$ROOT/help.sh" 2>&1) ;;
     *) out="Unknown command: $cmd
 $("$ROOT/help.sh" 2>&1)" ;;

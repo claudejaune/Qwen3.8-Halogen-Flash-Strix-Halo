@@ -12,7 +12,7 @@ These instructions use the experimental `strix-halo-96gb` branch. Setup detects 
 
 - AMD Strix Halo with 96 GB RAM
 - 120 GiB free disk minimum
-- `podman`, `python3`, Kernel 7.0 or newer (handled by script if missing)
+- `podman`, `python3`, Kernel 7.0 or newer (the setup script offers it on Ubuntu; elsewhere it names the fix)
 - Arch Linux specific: `sudo` installed and configured (missing in minimal install)
 
 ### Switch to the 96 GB branch

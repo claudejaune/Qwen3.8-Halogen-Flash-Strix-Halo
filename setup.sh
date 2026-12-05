@@ -6,7 +6,7 @@
 #   --lowvram   set up the low VRAM model (ht43) with the 8-bit KV cache
 #
 # Writes config.env (plain KEY=value data) which run.sh reads. Re-running
-# setup.sh overwrites config.env with no backup.
+# setup.sh backs the old file up to backups/ before overwriting it.
 # The engine is halogen-flash-server: a prebuilt container image. No local
 # builds. Weights (~110 GiB) are fetched by the container on first start
 # (HALOGEN_DOWNLOAD); setup offers the same transfer itself, so a completed

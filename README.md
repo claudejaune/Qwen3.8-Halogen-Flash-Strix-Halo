@@ -18,7 +18,7 @@ So we made a set of convenience scripts for running Qwen3.8-Flash-Next on a sing
 
 - AMD Strix Halo with 128 GB RAM
 - 130 GiB free disk minimum
-- `podman`, `python3`, Kernel 7.0 or newer (handled by script if missing)
+- `podman`, `python3`, Kernel 7.0 or newer (the setup script offers it on Ubuntu; elsewhere it names the fix)
 - Arch Linux specific: `sudo` installed and configured (missing in minimal install)
 
 ### Set up and run
@@ -31,7 +31,7 @@ cd Qwen3.8-Halogen-Flash-Strix-Halo
 ./setup.sh
 ```
 
-The setup script will ask you questions, configure your system accordingly, and download the weights (~122 GiB; resumes if interrupted). Once configured, just run the server:
+The setup script will ask you questions, configure your system accordingly, and download the weights (~110 GiB; resumes if interrupted). Once configured, just run the server:
 
 ```bash
 ./run.sh
@@ -92,11 +92,11 @@ To use the commands from any folder, install the integration as a plugin from yo
 /plugin install halogen@ra
 ```
 
-Then the commands are `/halogen:status`, `/halogen:start`, `/halogen:stop`, `/halogen:use qwen`, `/halogen:models`, `/halogen:installed`, `/halogen:delete`, `/halogen:init`, and `/halogen:help`.
+Then the commands are `/halogen:status`, `/halogen:start`, `/halogen:stop`, `/halogen:use qwen`, `/halogen:models`, `/halogen:installed`, `/halogen:delete`, `/halogen:restart`, `/halogen:init`, and `/halogen:help`.
 
 No clone needed: on a machine without Halogen Flash, `/halogen` says so, `/halogen init` starts the setup and the download of Qwen3.8-Flash-Next in the background, `/halogen status` shows the progress, and `/halogen start` starts the server once it is done.
 
-Claude Code's built-in web search answers through a search service of your own: run `./search.sh install` once (needs Halogen Flash v0.21.0 or newer). Queries then go to your machine's search service and nowhere else. `./search.sh status` shows the state and `./search.sh test` runs one live search. After a server restart, run `./search.sh start` while the model is still loading — the server checks for the service once at startup; `./swap.sh` does it for you.
+Claude Code's built-in web search answers through a search service of your own: run `./search.sh install` once (needs Halogen Flash v0.21.0 or newer). Queries then go to your machine's search service and nowhere else. `./search.sh status` shows the state and `./search.sh test` runs one live search. After a server restart, run `./search.sh start` while the model is still loading — the server checks for the service once at startup; `./use.sh` does it for you.
 
 ## Saving VRAM
 

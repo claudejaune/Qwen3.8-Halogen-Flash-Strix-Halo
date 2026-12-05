@@ -1,6 +1,6 @@
 {
   "name": "halogen",
-  "description": "Run and manage the Halogen Flash server from Claude Code: status, start, stop, restart, switch, download, delete",
+  "description": "Run and manage the Halogen Flash server from Claude Code: status, start, stop, restart, model switching, model listing, setup, delete",
   "commands": "./.claude-plugin/commands/",
   "hooks": "./.claude/hooks/hooks.json"
 }

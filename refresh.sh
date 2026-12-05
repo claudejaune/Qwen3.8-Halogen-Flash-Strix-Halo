@@ -276,18 +276,26 @@ else
         else
             ok "config.env pins $(image_display "$HALOGEN_IMAGE")."
         fi
-    elif [[ "$HALOGEN_IMAGE" == "$HALOGEN_RECOMMENDED_IMAGE" ]]; then
-        ok "config.env is on the recommended version: $(version_label "$HALOGEN_IMAGE")."
-    elif image_tag_ge "$HALOGEN_IMAGE" "${HALOGEN_RECOMMENDED_IMAGE##*:}"; then
-        ok "Halogen Flash $(version_label "$HALOGEN_IMAGE") is newer than the $(version_label "$HALOGEN_RECOMMENDED_IMAGE") this repo ships."
     else
-        echo "  config.env pins $(version_label "$HALOGEN_IMAGE"), but $(version_label "$HALOGEN_RECOMMENDED_IMAGE") is available"
-        echo ""
-        if ask_yes_no_strict "  Upgrade to $(version_label "$HALOGEN_RECOMMENDED_IMAGE")?" y; then
-            apply_image "$HALOGEN_RECOMMENDED_IMAGE"
-            PULL_CONSENT=1
+        # The recommendation ships as a moving tag; comparing a pinned number
+        # against the word "latest" never matches, so resolve it to the number
+        # it stands for before judging.
+        RECOMMENDED_IMAGE="$(resolve_moving_tag "$HALOGEN_RECOMMENDED_IMAGE")"
+        if [[ ! "${RECOMMENDED_IMAGE##*:}" =~ ^[0-9] ]]; then
+            ok "The recommended release cannot be resolved offline; config.env keeps $(version_label "$HALOGEN_IMAGE")."
+        elif [[ "$HALOGEN_IMAGE" == "$RECOMMENDED_IMAGE" ]]; then
+            ok "config.env is on the recommended version: $(version_label "$HALOGEN_IMAGE")."
+        elif image_tag_ge "$HALOGEN_IMAGE" "${RECOMMENDED_IMAGE##*:}"; then
+            ok "Halogen Flash $(version_label "$HALOGEN_IMAGE") is newer than the $(version_label "$RECOMMENDED_IMAGE") this repo ships."
         else
-            ok "Keeping $(version_label "$HALOGEN_IMAGE")."
+            echo "  config.env pins $(version_label "$HALOGEN_IMAGE"), but $(version_label "$RECOMMENDED_IMAGE") is available"
+            echo ""
+            if ask_yes_no_strict "  Upgrade to $(version_label "$RECOMMENDED_IMAGE")?" y; then
+                apply_image "$RECOMMENDED_IMAGE"
+                PULL_CONSENT=1
+            else
+                ok "Keeping $(version_label "$HALOGEN_IMAGE")."
+            fi
         fi
     fi
 fi

@@ -116,6 +116,9 @@ space_out=$(bash -c "printf '{\"prompt\":\"/halogen help\"}' | '$ROOT/.claude/ho
 hfs_out=$(printf '{"prompt":"hfs help"}' | "$ROOT/.claude/hooks/hfs-gate.sh")
 [ -z "$hfs_out" ] && ok "hfs is no longer intercepted" || bad "hfs still intercepted a prompt"
 check "the doubled legacy form is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen:halogen help\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+check "a trailing space does not break a command" "in use" bash -c "printf '{\"prompt\":\"/halogen status \"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+check "a word starting like use is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen used\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
+check "a word starting like delete is rejected" "Unknown command" bash -c "printf '{\"prompt\":\"/halogen deleteX qwen\"}' | '$ROOT/.claude/hooks/hfs-gate.sh'"
 
 echo "== search service"
 [ -n "$HFS_SEARCH_CONTAINER" ] && ok "search service has a name" || bad "search service name is empty"
