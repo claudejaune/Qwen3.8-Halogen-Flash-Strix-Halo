@@ -83,18 +83,18 @@ Point your harness to the IP address, port (`http://127.0.0.1:8731/v1` by defaul
 
 Run `./claude-config.sh` after setup to point Claude Code at this server. It adds the server address, the API key, and the model names to `~/.claude/settings.json`, leaves everything else in that file untouched, and changes nothing when the values already match. Restart Claude Code to apply.
 
-The repo ships a `/halogen` integration that answers from local scripts, without a request to the server: status, `start`, `stop`, `use qwen|inkling`, `models`, `installed`, `delete qwen|inkling`, and `init`. Open Claude Code in this repo's folder and the commands work as they are (approve the project hook when asked, once).
+The repo ships a `/halogen` integration that answers from local scripts, without a request to the server: status, `start`, `stop`, `restart`, `use qwen|inkling`, `models`, `installed`, `delete qwen|inkling`, `init`, and `help`. Open Claude Code in this repo's folder and the commands work as they are (approve the project hook when asked, once).
 
-To use the commands from any folder, install the integration as a plugin:
+To use the commands from any folder, install the integration as a plugin from your own marketplace:
 
 ```
-/plugin marketplace add claudejaune/Qwen3.8-Halogen-Flash-Strix-Halo
-/plugin install halogen@halogen
+/plugin marketplace add RAprogramm/ccplugins
+/plugin install halogen@ra
 ```
 
 Then the commands are `/halogen:status`, `/halogen:start`, `/halogen:stop`, `/halogen:use qwen`, `/halogen:models`, `/halogen:installed`, `/halogen:delete`, `/halogen:init`, and `/halogen:help` — or just type `hfs` from any folder (`hfs status`, `hfs use inkling`, `hfs stop`).
 
-No clone needed: on a machine without Halogen Flash, `/halogen` says so, `/halogen init` starts the download of the server and Qwen3.8-Flash-Next in the background, `/halogen status` shows the progress, and `/halogen run` starts the server once it is down.
+No clone needed: on a machine without Halogen Flash, `/halogen` says so, `/halogen init` starts the setup and the download of Qwen3.8-Flash-Next in the background, `/halogen status` shows the progress, and `/halogen start` starts the server once it is done.
 
 Claude Code's built-in web search answers through a search service of your own: run `./search.sh install` once (needs Halogen Flash v0.21.0 or newer). Queries then go to your machine's search service and nowhere else. `./search.sh status` shows the state and `./search.sh test` runs one live search. After a server restart, run `./search.sh start` while the model is still loading — the server checks for the service once at startup; `./swap.sh` does it for you.
 

@@ -47,7 +47,7 @@ case "$cmd" in
         # Detached on purpose: the restart outlives this chat, because the
         # model answering here goes down with it and returns minutes later.
         setsid nohup "$ROOT/use.sh" "$cur" --force </dev/null >>"${HFS_RESTART_LOG:-$ROOT/restart.log}" 2>&1 &
-        out="Restarting $cur_label so it picks up the new settings. The model answers again in a few minutes; /halogen status shows when it is back. This chat waits until then."
+        out="Restarting $cur_label so it picks up the new settings. The model answers again in a few minutes; /halogen status shows when it is back."
         unset -n cur_label
         ;;
     models)     out=$("$ROOT/models.sh" 2>&1) ;;
