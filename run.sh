@@ -208,6 +208,14 @@ CMD+=("${PUBLISH[@]}")
 CMD+=(-e "HALOGEN_DOWNLOAD=$DOWNLOAD_REPO")
 CMD+=(-v "$MODELS_DIR:/models")
 
+# Disk prompt cache (HALOGEN_CACHE_DIR): mounted from the host so the entries
+# outlive a --rm container and a restart. HALOGEN_CACHE_HOST is the host path;
+# unset means the cache stays inside the container (dies with it).
+if [[ -n "${HALOGEN_CACHE_HOST:-}" ]]; then
+    mkdir -p "$HALOGEN_CACHE_HOST"
+    CMD+=(-v "$HALOGEN_CACHE_HOST:/cache")
+fi
+
 # Engine configuration from config.env (unset keys use the image's defaults)
 CMD+=(-e "HALOGEN_KV_SLOTS=${HALOGEN_KV_SLOTS:-4}")
 if [[ "$KV8_ON" == "true" ]]; then
@@ -241,6 +249,46 @@ fi
 # Vision: off unless the tower flag is set
 if [[ "${HALOGEN_VISION_TOWER:-}" == "1" ]]; then
     CMD+=(-e "HALOGEN_VISION_TOWER=1")
+fi
+
+# NPU models (0.18.21+): a comma list of model names or /models paths.
+# Setting it passes /dev/accel/accel0 and the list itself. The engine needs
+# the IOMMU on (amd_iommu=on iommu=pt) and, when GPU and NPU work at once,
+# the GPU's fabric clock held (deploy/host/halogen-fabric-clock from the
+# engine's release tarball).
+if [[ -n "${HALOGEN_NPU_MODELS:-}" ]]; then
+    if [[ ! -e /dev/accel/accel0 ]]; then
+        echo "Error: HALOGEN_NPU_MODELS is set but /dev/accel/accel0 is missing." >&2
+        echo "The NPU driver needs the IOMMU: boot with amd_iommu=on iommu=pt." >&2
+        exit 1
+    fi
+    CMD+=(--device /dev/accel/accel0)
+    # XRT: the image carries its own (XRT 2.27 with the NPU plugin on 0.24.0),
+    # so nothing is mounted by default. Mounting a host XRT replaces the image's
+    # and is only for a driver that refuses it — set HALOGEN_XRT_LIB_DIR to the
+    # directory holding the three libraries to do that. All three of the image's
+    # libraries are replaced or none: a mix is refused by name at start.
+    if [[ -n "${HALOGEN_XRT_LIB_DIR:-}" ]]; then
+        XRT_LIB_DIR="$HALOGEN_XRT_LIB_DIR"
+        for lib in libxrt_coreutil.so.2 libxrt_core.so.2 libxrt_driver_xdna.so.2; do
+            src="$(readlink -f "$XRT_LIB_DIR/$lib" 2>/dev/null || true)"
+            if [[ -z "$src" || ! -r "$src" ]]; then
+                echo "Error: $lib not found under $XRT_LIB_DIR (set HALOGEN_XRT_LIB_DIR)." >&2
+                exit 1
+            fi
+            CMD+=(-v "$src:/opt/xilinx/xrt/lib/$lib:ro")
+            CMD+=(-v "$src:/opt/xilinx/lib/x86_64-linux-gnu/$lib:ro")
+        done
+        info "Host XRT mounted from $XRT_LIB_DIR (replaces the image's XRT)."
+    fi
+    CMD+=(-e "HALOGEN_NPU_MODELS=$HALOGEN_NPU_MODELS")
+    # Host memory floor (0.18.15+): the NPU's models are unswappable host memory.
+    # Under the default 4 GiB the kernel can start compacting host memory to give
+    # the GPU engine contiguous pages, and the engine may stop answering PING.
+    # With a floor set, the NPU answers 503 host_memory instead of starving the engine.
+    if [[ -n "${HALOGEN_NPU_HOST_FLOOR_GIB:-}" ]]; then
+        CMD+=(-e "HALOGEN_NPU_HOST_FLOOR_GIB=$HALOGEN_NPU_HOST_FLOOR_GIB")
+    fi
 fi
 
 # Reasoning effort for requests that send none (requests that name their

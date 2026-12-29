@@ -133,6 +133,10 @@ HALOGEN_VISION_TOWER=1
 | `HALOGEN_CTX` | *(unset = 262144)* | Advanced: the most context ONE request may use. The native context is the default; there is normally no reason to set this. |
 | `HALOGEN_MODEL_ID` | *(unset)* | Advanced: the model id at `/v1/models`. A label; useful to run two stacks on one host. |
 | `HALOGEN_EXTRA_ENV` | *(unset)* | Advanced: space-separated `KEY=value` pairs passed as extra `-e` arguments, for any `HALOGEN_*` variable this repo does not name (e.g. `HALOGEN_TEMPERATURE=1.0 HALOGEN_TOP_P=0.95 HALOGEN_TOP_K=20` for the model card's sampling settings). |
+| `HALOGEN_CACHE_HOST` | *(unset)* | Host directory mounted at `/cache`, so a disk prompt cache set with `HALOGEN_CACHE_DIR=/cache` in `HALOGEN_EXTRA_ENV` survives a `--rm` container and a restart. Unset, nothing is mounted and the cache stays inside the container. The filesystem must accept direct I/O; the engine refuses a tmpfs or overlay cache. |
+| `HALOGEN_NPU_MODELS` | *(unset = NPU off)* | Comma-separated model names or `/models` paths for the NPU. Setting it passes `/dev/accel/accel0` and the list to the engine. The host needs the IOMMU on (`amd_iommu=on iommu=pt`), and the engine must be Halogen Flash 0.18.21 or newer. run.sh stops with an error when the device is missing. |
+| `HALOGEN_XRT_LIB_DIR` | *(unset)* | Host directory with the three XRT libraries (`libxrt_coreutil.so.2`, `libxrt_core.so.2`, `libxrt_driver_xdna.so.2`). When set, run.sh mounts them at `/opt/xilinx/xrt/lib` and `/opt/xilinx/lib/x86_64-linux-gnu`, for a host driver that rejects the image's bundled XRT. Use it only with `HALOGEN_NPU_MODELS`. |
+| `HALOGEN_NPU_HOST_FLOOR_GIB` | *(unset = engine default)* | Host memory the NPU may keep before it answers `503 host_memory` instead of compacting memory under the GPU engine. Use it only with `HALOGEN_NPU_MODELS`. |
 | `HF_TOKEN` | *(unset)* | Optional Hugging Face access token for the weights download, which raises rate limits. Set it in the environment or in config.env. |
 
 ## What run.sh starts
