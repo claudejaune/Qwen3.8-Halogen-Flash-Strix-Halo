@@ -234,8 +234,15 @@ fi
 # HALOGEN_API_KEY set to an empty value, so a key that failed to expand
 # cannot leave the port open. Forwarding an empty one from a hand-edited
 # config would take the server down, so it is dropped here instead.
+# The value travels in a 0600 --env-file, never in -e: an -e argument is
+# world-readable in `ps` output for the lifetime of the run.
 if [[ -n "${HALOGEN_API_KEY:-}" ]]; then
-    CMD+=(-e "HALOGEN_API_KEY=$HALOGEN_API_KEY")
+    API_ENV_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/halogen-flash/api.env"
+    mkdir -p "$(dirname "$API_ENV_FILE")"
+    chmod 700 "$(dirname "$API_ENV_FILE")"
+    (umask 077; printf '%s=%s\n' HALOGEN_API_KEY "$HALOGEN_API_KEY" > "$API_ENV_FILE")
+    chmod 600 "$API_ENV_FILE"
+    CMD+=(--env-file "$API_ENV_FILE")
 fi
 
 # Vision: off unless the tower flag is set
@@ -312,9 +319,9 @@ echo ""
 echo "  Endpoint:  http://$DISPLAY_HOST:$PORT/v1/chat/completions"
 echo "  Health:    http://$DISPLAY_HOST:$PORT/health"
 if [[ -n "${HALOGEN_API_KEY:-}" ]]; then
-echo "  API key:   $HALOGEN_API_KEY"
-echo "  Clients send it as   Authorization: Bearer $HALOGEN_API_KEY"
-echo "                   or  x-api-key: $HALOGEN_API_KEY"
+echo "  API key:   ${HALOGEN_API_KEY:0:3}*** (len ${#HALOGEN_API_KEY}; full value: config.env or environment)"
+echo "  Clients send it as   Authorization: Bearer <key>"
+echo "                   or  x-api-key: <key>"
 elif [[ "$BIND_HOST" != "127.0.0.1" ]]; then
 echo ""
 echo "  NOTE: UNAUTHENTICATED. Anyone who can reach $DISPLAY_HOST can use this server."
