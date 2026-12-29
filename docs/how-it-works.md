@@ -148,7 +148,7 @@ podman run --rm --name halogen-flash \
   -e HALOGEN_DOWNLOAD=peonist-ai/halogen-qwen3.8-flash-next \
   -e HALOGEN_KV_SLOTS=4 \
   -e HALOGEN_CHECKPOINT=/models/qwen38-flash-next-v2.hgn \
-  [-e HALOGEN_API_KEY=hl-gn-...] \
+  [--env-file ~/.config/halogen-flash/api.env] \
   [-e HALOGEN_KV_POOL_POSITIONS=...] [-e HALOGEN_CTX=...] \
   [-e HALOGEN_MODEL_ID=...] [-e HALOGEN_VISION_TOWER=1] \
   [-e HALOGEN_KV8=1] [-e HALOGEN_REASONING_EFFORT=...] [-e KEY=value ...] \
